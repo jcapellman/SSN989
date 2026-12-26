@@ -96,7 +96,7 @@ jobs:
           EOF
 
       - name: Import Godot project
-        run: godot --headless --path godot --editor --quit
+        run: godot --headless --path godot --import
 
       - name: Run native smoke tests
         run: godot --headless --path godot --script res://tests/smoke.gd

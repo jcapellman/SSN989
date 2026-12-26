@@ -73,21 +73,73 @@ func _show_error(message: String) -> void:
 	var layout := _panel()
 	layout.add_child(_label(message, 25))
 
+func _menu_text(text: String, at: Vector2, font_size: int, color: Color) -> Label:
+	var label := _label(text, font_size)
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.position = at
+	label.add_theme_color_override("font_color", color)
+	screen.add_child(label)
+	return label
+
+func _menu_action(text: String, callback: Callable, y: float, primary: bool) -> void:
+	var button := _button(text, callback)
+	button.position = Vector2(72, y)
+	button.custom_minimum_size = Vector2(384, 68)
+	var ink := Color("#061d28") if primary else Color("#c6f6ee")
+	for state in ["normal", "hover", "pressed", "focus"]:
+		var style := StyleBoxFlat.new()
+		style.set_corner_radius_all(6)
+		style.bg_color = Color("#ffbd65") if primary else Color("#092a39")
+		style.border_color = Color("#ffdf9e") if primary else Color("#538d94")
+		style.set_border_width_all(1)
+		if state == "hover":
+			style.bg_color = style.bg_color.lightened(0.15)
+		elif state == "pressed":
+			style.bg_color = style.bg_color.darkened(0.2)
+		elif state == "focus":
+			style.draw_center = false
+			style.border_color = Color.WHITE
+			style.set_border_width_all(3)
+		button.add_theme_stylebox_override(state, style)
+		button.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, ink)
+	screen.add_child(button)
+
 func show_menu() -> void:
-	var layout := _panel()
-	layout.add_child(_label("SSN 989  /  SILENT RUNNING", 40))
-	layout.add_child(_label("NATIVE 3D PROTOTYPE", 20))
-	layout.add_child(_label("1939: Sargo-class escort  •  Captain Elias Morgan\nProtect the convoy for 55 seconds. Intercept incoming Type VIIB U-boats.", 22))
-	layout.add_child(_label("Best score: %d    Escort victories: %d" % [best_score, victories], 20))
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_replace_screen(root)
+	var ocean := TextureRect.new()
+	ocean.texture = preload("res://art/patrol.svg")
+	ocean.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ocean.pivot_offset = Vector2(900, 354)
+	ocean.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(ocean)
+	var drift := ocean.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+	drift.tween_property(ocean, "scale", Vector2(1.035, 1.035), 12.0)
+	drift.tween_property(ocean, "scale", Vector2.ONE, 12.0)
+
+	var ivory := Color("#f1f8ef")
+	var mint := Color("#83e4ce")
+	var pale := Color("#b6d3d9")
+	_menu_text("S I L E N T   R U N N I N G", Vector2(76, 53), 21, mint)
+	var title := _menu_text("SSN 989", Vector2(66, 70), 102, ivory)
+	var heavy := FontVariation.new()
+	heavy.base_font = ThemeDB.fallback_font
+	heavy.variation_embolden = 0.6
+	title.add_theme_font_override("font", heavy)
+	_menu_text("1939   /   WORLD WAR II", Vector2(74, 235), 18, Color("#ffbd65"))
+	_menu_text("Arctic convoy escort", Vector2(72, 262), 35, ivory)
+	_menu_text("Intercept Type VIIB U-boats and keep\nthe convoy safe for 55 seconds.", Vector2(74, 320), 22, pale)
+	_menu_action("BEGIN PATROL     ›", start_patrol, 419, true)
+	_menu_action("FLEET ARCHIVE", show_archive, 501, false)
+	_menu_text("BEST SCORE   %06d      /      VICTORIES   %d" % [best_score, victories], Vector2(74, 590), 17, mint)
+	_menu_text("SARGO CLASS    /    CAPT. ELIAS MORGAN", Vector2(818, 586), 18, ivory)
+	var hint := "WASD / Arrows   Steer       Space   Fire       Q   Sonar       F   Silent running       P   Pause"
+	if DisplayServer.is_touchscreen_available():
+		hint = "Drag on the left to steer. Hold FIRE on the right to launch torpedoes."
 	if not save_warning.is_empty():
-		layout.add_child(_label(save_warning, 18))
-	var actions := HBoxContainer.new()
-	actions.add_theme_constant_override("separation", 12)
-	layout.add_child(actions)
-	actions.add_child(_button("BEGIN PATROL", start_patrol))
-	actions.add_child(_button("FLEET ARCHIVE", show_archive))
-	layout.add_child(_label("This prototype contains the first WWII mission only. The other campaigns are available to browse in the archive.", 18))
-	layout.add_child(_label("Touch: steer left, hold FIRE right. Desktop: WASD / arrows and Space. Q: sonar. F: silent running. P: pause.", 18))
+		hint = save_warning
+	_menu_text(hint, Vector2(74, 651), 18, pale if save_warning.is_empty() else Color("#ffbd65"))
 
 func show_archive() -> void:
 	var layout := _panel()

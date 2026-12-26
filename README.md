@@ -7,7 +7,8 @@ Morgan family from World War II into the near future.
 
 The separate [`godot/`](godot/) project is a Godot 4.4.1 3D vertical slice.
 Open `godot/project.godot` in Godot and run the project, or run
-`godot --path godot`. It includes a main menu, the full fleet archive, and
+`godot --path godot` after importing the project. The illustrated menu shows
+the active mission and your native service record. It links to the full fleet archive and
 the first WWII escort mission only. The submarine models are primitive
 prototypes, not finished historical artwork. Other archive entries are
 informational and are not playable in the native prototype.
@@ -56,6 +57,7 @@ export does not establish device performance or rendering quality.
 To run the native smoke tests with Godot installed:
 
 ```sh
+godot --headless --path godot --import
 godot --headless --path godot --script res://tests/smoke.gd
 ```
 

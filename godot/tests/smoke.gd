@@ -17,13 +17,22 @@ func _run() -> void:
 	await process_frame
 	main.victories = 0
 	check(main.fleet["campaigns"].size() == 4, "archive loads four campaigns")
-	main.show_archive()
+	var menu_buttons: Array[Node] = main.screen.find_children("*", "Button", false, false)
+	if menu_buttons.size() != 2:
+		check(false, "menu offers patrol and archive")
+		quit(1)
+		return
+	for child in main.screen.get_children():
+		if child is Label or child is Button:
+			check(main.screen.get_rect().encloses(child.get_rect()), "menu fits the landscape viewport: " + child.text)
+	check(not menu_buttons[0].get_rect().intersects(menu_buttons[1].get_rect()), "menu touch targets are separate")
+	menu_buttons[1].pressed.emit()
 	await process_frame
 	var list := _find_archive(main.screen)
 	check(list.size() == 16, "archive displays all 16 mission stages")
 	main.show_menu()
 	await process_frame
-	main.start_patrol()
+	main.screen.find_children("*", "Button", false, false)[0].pressed.emit()
 	await process_frame
 	var patrol = main.screen
 	patrol.set_process(false)
