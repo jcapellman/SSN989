@@ -1,10 +1,11 @@
-const CACHE_NAME = 'ssn989-v1';
+const CACHE_NAME = 'ssn989-v2';
 const APP_SHELL = [
   './',
   './index.html',
   './style.css',
   './game.js',
   './core.js',
+  './sound.js',
   './manifest.webmanifest',
   './icons/app-icon.svg',
   './icons/icon-maskable.svg',

@@ -12,10 +12,16 @@ Serve this directory over HTTP, for example:
 python3 -m http.server 8000
 ```
 
+The game uses original Web Audio synthesis for its low underwater music bed,
+sonar pings, torpedo launches, hull hits, and explosions. Press **SOUND ON**
+to mute or restore audio. Sound starts after you begin a patrol to comply with
+mobile browser audio policies.
+
 Open <http://localhost:8000>. Move with WASD or the arrow keys, hold Space
 to fire, and press P or use the pause button to pause and resume. Touch
 controls are overlaid on the game for touch devices. Your patrol ends when
-your hull integrity reaches zero.
+your hull integrity reaches zero. Surface caustics, drifting silt, light
+shafts, parallax terrain, and blast shockwaves are rendered in the canvas.
 
 ### Install on Android
 

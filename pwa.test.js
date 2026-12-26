@@ -21,6 +21,7 @@ test('service worker precaches the game shell for offline launch', () => {
   assert.ok(appShell, 'service worker should declare its app shell');
   const assets = [...appShell.matchAll(/'([^']+)'/g)].map(([, path]) => path);
   assert.ok(assets.includes('./index.html'));
+  assert.ok(assets.includes('./sound.js'));
   for (const asset of assets) {
     assert.ok(existsSync(new URL(asset, import.meta.url)), `${asset} should exist`);
   }
