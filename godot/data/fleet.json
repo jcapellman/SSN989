@@ -343,5 +343,297 @@
     "minefield",
     "deep",
     "volcanic"
-  ]
+  ],
+  "profiles": {
+    "SARGO CLASS": {
+      "family": "fleet",
+      "sailX": 45,
+      "sailWidth": 23,
+      "sailHeight": 15,
+      "gun": 77,
+      "deck": 35,
+      "vents": 15
+    },
+    "GATO CLASS": {
+      "family": "fleet",
+      "sailX": 46,
+      "sailWidth": 22,
+      "sailHeight": 13,
+      "gun": 76,
+      "deck": 34,
+      "vents": 14
+    },
+    "BALAO CLASS": {
+      "family": "fleet",
+      "sailX": 47,
+      "sailWidth": 19,
+      "sailHeight": 12,
+      "gun": 77,
+      "deck": 34,
+      "vents": 12
+    },
+    "TENCH CLASS": {
+      "family": "fleet",
+      "sailX": 47,
+      "sailWidth": 18,
+      "sailHeight": 12,
+      "gun": 76,
+      "deck": 34,
+      "vents": 11
+    },
+    "TYPE VIIB": {
+      "family": "uboat",
+      "sailX": 48,
+      "sailWidth": 17,
+      "sailHeight": 15,
+      "gun": 77,
+      "deck": 35,
+      "vents": 10
+    },
+    "TYPE VIIC": {
+      "family": "uboat",
+      "sailX": 48,
+      "sailWidth": 18,
+      "sailHeight": 15,
+      "gun": 76,
+      "deck": 35,
+      "vents": 12
+    },
+    "TYPE VIIC/41": {
+      "family": "uboat",
+      "sailX": 47,
+      "sailWidth": 20,
+      "sailHeight": 14,
+      "deck": 35,
+      "vents": 12,
+      "platform": true
+    },
+    "TYPE XXI": {
+      "family": "streamlined",
+      "sailX": 47,
+      "sailWidth": 20,
+      "sailHeight": 13,
+      "deck": 35,
+      "vents": 7
+    },
+    "S CLASS": {
+      "family": "fleet",
+      "sailX": 48,
+      "sailWidth": 20,
+      "sailHeight": 15,
+      "gun": 77,
+      "deck": 35,
+      "vents": 9
+    },
+    "WHISKEY CLASS": {
+      "family": "streamlined",
+      "sailX": 45,
+      "sailWidth": 20,
+      "sailHeight": 15,
+      "deck": 35,
+      "vents": 8
+    },
+    "NAUTILUS": {
+      "family": "nuclear",
+      "sailX": 43,
+      "sailWidth": 17,
+      "sailHeight": 15,
+      "deck": 35,
+      "propeller": true
+    },
+    "STURGEON CLASS": {
+      "family": "nuclear",
+      "sailX": 45,
+      "sailWidth": 16,
+      "sailHeight": 16,
+      "deck": 34,
+      "sailPlanes": true,
+      "propeller": true
+    },
+    "LOS ANGELES CLASS": {
+      "family": "nuclear",
+      "sailX": 44,
+      "sailWidth": 15,
+      "sailHeight": 13,
+      "deck": 34,
+      "bowPlanes": true,
+      "propeller": true
+    },
+    "VICTOR I CLASS": {
+      "family": "nuclear",
+      "sailX": 45,
+      "sailWidth": 15,
+      "sailHeight": 14,
+      "deck": 34,
+      "bowPlanes": true,
+      "propeller": true
+    },
+    "VICTOR III CLASS": {
+      "family": "nuclear",
+      "sailX": 45,
+      "sailWidth": 15,
+      "sailHeight": 13,
+      "deck": 34,
+      "bowPlanes": true,
+      "propeller": true,
+      "tailPod": true
+    },
+    "SEAWOLF CLASS": {
+      "family": "nuclear",
+      "sailX": 43,
+      "sailWidth": 17,
+      "sailHeight": 13,
+      "deck": 33,
+      "bowPlanes": true,
+      "pumpjet": true
+    },
+    "VIRGINIA CLASS": {
+      "family": "nuclear",
+      "sailX": 43,
+      "sailWidth": 16,
+      "sailHeight": 13,
+      "deck": 34,
+      "bowPlanes": true,
+      "pumpjet": true
+    },
+    "VIRGINIA BLOCK III": {
+      "family": "nuclear",
+      "sailX": 43,
+      "sailWidth": 16,
+      "sailHeight": 12,
+      "deck": 34,
+      "bowPlanes": true,
+      "pumpjet": true,
+      "bowPanel": true
+    },
+    "VIRGINIA BLOCK IV": {
+      "family": "nuclear",
+      "sailX": 44,
+      "sailWidth": 16,
+      "sailHeight": 12,
+      "deck": 34,
+      "bowPlanes": true,
+      "pumpjet": true,
+      "bowPanel": true,
+      "markings": true
+    },
+    "AKULA I CLASS": {
+      "family": "nuclear",
+      "sailX": 44,
+      "sailWidth": 16,
+      "sailHeight": 14,
+      "deck": 33,
+      "bowPlanes": true,
+      "propeller": true,
+      "tailPod": true
+    },
+    "IMPROVED AKULA": {
+      "family": "nuclear",
+      "sailX": 44,
+      "sailWidth": 17,
+      "sailHeight": 13,
+      "deck": 33,
+      "bowPlanes": true,
+      "propeller": true,
+      "tailPod": true,
+      "markings": true
+    },
+    "YASEN CLASS": {
+      "family": "nuclear",
+      "sailX": 45,
+      "sailWidth": 17,
+      "sailHeight": 12,
+      "deck": 33,
+      "bowPlanes": true,
+      "pumpjet": true,
+      "tailPod": true
+    },
+    "YASEN-M CLASS": {
+      "family": "nuclear",
+      "sailX": 46,
+      "sailWidth": 16,
+      "sailHeight": 12,
+      "deck": 33,
+      "bowPlanes": true,
+      "pumpjet": true,
+      "tailPod": true,
+      "markings": true
+    },
+    "ORCA FLIGHT I": {
+      "family": "future",
+      "sailX": 43,
+      "sailWidth": 16,
+      "sailHeight": 12,
+      "deck": 33,
+      "pumpjet": true
+    },
+    "ORCA FLIGHT II": {
+      "family": "future",
+      "sailX": 44,
+      "sailWidth": 17,
+      "sailHeight": 11,
+      "deck": 33,
+      "pumpjet": true,
+      "bowPanel": true
+    },
+    "ORCA FLIGHT III": {
+      "family": "future",
+      "sailX": 45,
+      "sailWidth": 18,
+      "sailHeight": 10,
+      "deck": 32,
+      "pumpjet": true,
+      "bowPanel": true,
+      "markings": true
+    },
+    "SSN 989 ABYSSAL": {
+      "family": "future",
+      "sailX": 42,
+      "sailWidth": 21,
+      "sailHeight": 11,
+      "deck": 32,
+      "pumpjet": true,
+      "bowPanel": true,
+      "markings": true,
+      "glow": true
+    },
+    "WRAITH I": {
+      "family": "future",
+      "sailX": 47,
+      "sailWidth": 12,
+      "sailHeight": 9,
+      "deck": 34,
+      "pumpjet": true
+    },
+    "WRAITH II": {
+      "family": "future",
+      "sailX": 47,
+      "sailWidth": 13,
+      "sailHeight": 9,
+      "deck": 33,
+      "pumpjet": true,
+      "bowPanel": true
+    },
+    "WRAITH III": {
+      "family": "future",
+      "sailX": 48,
+      "sailWidth": 14,
+      "sailHeight": 8,
+      "deck": 33,
+      "pumpjet": true,
+      "bowPanel": true,
+      "markings": true
+    },
+    "WRAITH IV": {
+      "family": "future",
+      "sailX": 48,
+      "sailWidth": 15,
+      "sailHeight": 8,
+      "deck": 32,
+      "pumpjet": true,
+      "bowPanel": true,
+      "markings": true,
+      "glow": true
+    }
+  }
 }

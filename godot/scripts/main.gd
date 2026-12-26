@@ -2,6 +2,7 @@ extends Node
 
 const PATROL = preload("res://scripts/patrol.gd")
 const AUDIO = preload("res://scripts/audio.gd")
+const MODELS = preload("res://scripts/models.gd")
 const SAVE_PATH := "user://ssn989-native.cfg"
 
 var screen: Node
@@ -37,6 +38,17 @@ func _ready() -> void:
 		push_error("Fleet archive data has no campaign list.")
 		_show_error("Fleet archive data is incomplete. Reinstall the game.")
 		return
+	if not fleet.has("profiles") or not fleet["profiles"] is Dictionary:
+		push_error("Fleet archive has no vessel model profiles.")
+		_show_error("Fleet model data is missing. Reinstall the game.")
+		return
+	for campaign in fleet["campaigns"]:
+		for stage in campaign["fleet"]:
+			for role in ["player", "enemy", "boss"]:
+				if stage.has(role) and not fleet["profiles"].has(stage[role]["name"]):
+					push_error("Missing model profile for %s" % stage[role]["name"])
+					_show_error("Fleet model data is incomplete. Reinstall the game.")
+					return
 	show_menu()
 
 func _replace_screen(next: Node) -> void:
@@ -187,6 +199,10 @@ func show_archive(campaign_index: int = 0) -> void:
 				continue
 			var vessel: Dictionary = stage[role]
 			list.add_child(_label("%s: %s — %s" % [role.to_upper(), vessel["name"], vessel["detail"]], 18))
+			var view_model := _button("VIEW 3D MODEL", show_vessel.bind(campaign_index, vessel, role != "player"))
+			view_model.custom_minimum_size = Vector2(220, 48)
+			view_model.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			list.add_child(view_model)
 			if vessel.has("source"):
 				var link := LinkButton.new()
 				link.text = "VIEW HISTORICAL SOURCE  ↗"
@@ -194,6 +210,55 @@ func show_archive(campaign_index: int = 0) -> void:
 				link.custom_minimum_size.y = 44
 				link.add_theme_font_size_override("font_size", 16)
 				list.add_child(link)
+
+func show_vessel(campaign_index: int, vessel: Dictionary, enemy: bool) -> void:
+	var layout := _panel()
+	var header := HBoxContainer.new()
+	header.add_child(_label(vessel["name"], 32))
+	header.add_spacer(false)
+	header.add_child(_button("BACK TO ARCHIVE", show_archive.bind(campaign_index)))
+	layout.add_child(header)
+	layout.add_child(_label(vessel["detail"], 20))
+	var container := SubViewportContainer.new()
+	container.stretch = true
+	container.custom_minimum_size = Vector2(0, 330)
+	container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	container.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layout.add_child(container)
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1000, 330)
+	viewport.own_world_3d = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	container.add_child(viewport)
+	var world := Node3D.new()
+	viewport.add_child(world)
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color("#183a47")
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("#a6c5c0")
+	environment.ambient_light_energy = 0.9
+	var world_environment := WorldEnvironment.new()
+	world_environment.environment = environment
+	world.add_child(world_environment)
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-35, -25, 0)
+	world.add_child(light)
+	var model: Node3D = MODELS.submarine(fleet["profiles"][vessel["name"]], enemy)
+	model.rotation.y = -PI / 2.0
+	world.add_child(model)
+	var camera := Camera3D.new()
+	camera.position = Vector3(0, 2.5, 18)
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 6.5
+	world.add_child(camera)
+	camera.look_at(Vector3.ZERO, Vector3.UP)
+	camera.current = true
+	var turn := model.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+	turn.tween_property(model, "rotation:y", -PI / 2.0 + 0.35, 4.0)
+	turn.tween_property(model, "rotation:y", -PI / 2.0 - 0.35, 8.0)
+	turn.tween_property(model, "rotation:y", -PI / 2.0, 4.0)
+	layout.add_child(_label("Stylized class-inspired model; not a scale reconstruction.", 18))
 
 func show_settings() -> void:
 	var layout := _panel()
@@ -260,6 +325,9 @@ func _feedback(kind: String) -> void:
 
 func start_patrol() -> void:
 	var patrol := PATROL.new()
+	var first_stage: Dictionary = fleet["campaigns"][0]["fleet"][0]
+	patrol.player_profile = fleet["profiles"][first_stage["player"]["name"]]
+	patrol.enemy_profile = fleet["profiles"][first_stage["enemy"]["name"]]
 	patrol.finished.connect(_patrol_finished)
 	patrol.feedback.connect(_feedback)
 	_replace_screen(patrol)

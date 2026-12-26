@@ -52,10 +52,33 @@ func _run() -> void:
 		var list := _find_archive(main.screen)
 		check(list.size() == 4, "archive displays four stages in each era")
 		check(not main.screen.find_children("*", "ScrollContainer", true, false).is_empty(), "archive has a scrollable fleet list")
+		var model_buttons: Array[Node] = main.screen.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text == "VIEW 3D MODEL")
+		check(not model_buttons.is_empty(), "each campaign offers 3D vessel previews")
+		if not model_buttons.is_empty():
+			model_buttons[0].pressed.emit()
+			await process_frame
+			check(main.screen.find_children("*", "SubViewport", true, false).size() == 1, "vessel preview opens a 3D viewport")
+			check(main.screen.find_children("*", "MeshInstance3D", true, false).size() >= 5, "vessel preview contains a constructed 3D model")
+			main.screen.find_children("*", "Button", true, false)[0].pressed.emit()
+			await process_frame
 		if campaign_index < 3:
 			var tabs: Array[Node] = main.screen.find_children("*", "Button", true, false)
 			tabs[campaign_index + 2].pressed.emit()
 			await process_frame
+	var models = load("res://scripts/models.gd")
+	for campaign in main.fleet["campaigns"]:
+		for stage in campaign["fleet"]:
+			for role in ["player", "enemy", "boss"]:
+				if stage.has(role):
+					var name: String = stage[role]["name"]
+					var boat: Node3D = models.submarine(main.fleet["profiles"][name], role != "player")
+					check(boat.get_child_count() >= 5, "3D model builds for " + name)
+					boat.free()
+	var sargo: Node3D = models.submarine(main.fleet["profiles"]["SARGO CLASS"])
+	var tench: Node3D = models.submarine(main.fleet["profiles"]["TENCH CLASS"])
+	check(sargo.get_child(1).mesh.size != tench.get_child(1).mesh.size, "WWII class silhouettes vary")
+	sargo.free()
+	tench.free()
 	main.show_menu()
 	await process_frame
 	main.screen.find_children("*", "Button", false, false)[2].pressed.emit()
@@ -82,9 +105,26 @@ func _run() -> void:
 	var patrol = main.screen
 	patrol.set_process(false)
 	check(patrol.player != null and patrol.camera.current, "patrol creates a 3D world and camera")
+	check(patrol.camera.projection == Camera3D.PROJECTION_ORTHOGONAL and patrol.camera.position.z > 0, "camera shows a side-on view")
+	check(patrol.player.position.x < 0 and is_zero_approx(patrol.player.position.z), "player starts on the left gameplay plane")
+	var rock_x: float = patrol.seabed[0].position.x
+	var start_position: Vector3 = patrol.player.position
+	patrol.touch.steering = Vector2(1, -1)
+	patrol._process(0.1)
+	check(patrol.player.position.x > start_position.x and patrol.player.position.y > start_position.y and patrol.player.position.z == 0, "steering moves right and up in the side view")
+	patrol.touch.steering = Vector2.ZERO
+	check(patrol.seabed[0].position.x != rock_x, "seabed scrolls during patrol")
+	patrol.fire()
+	var shot_start: Vector3 = patrol.torpedoes[0]["node"].position
+	patrol._update_torpedoes(0.1)
+	check(patrol.torpedoes[0]["node"].position.x > shot_start.x, "untargeted torpedo travels right")
+	patrol.torpedoes[0]["node"].queue_free()
+	patrol.torpedoes.clear()
+	patrol.fire_timer = 0.0
+	var sonar_channel: int = main.audio.next_effect
 	patrol.use_sonar()
 	check(patrol.sonar_timer == 7.0 and patrol.sonar_cooldown == 9.0, "sonar starts and has cooldown")
-	check(main.audio.effects[0].stream == main.audio.sounds["sonar"], "sonar triggers a sound effect")
+	check(main.audio.effects[sonar_channel].stream == main.audio.sounds["sonar"], "sonar triggers a sound effect")
 	patrol.sonar_timer = 3.0
 	patrol.use_sonar()
 	check(patrol.sonar_timer == 3.0, "sonar cannot be reused during cooldown")
@@ -100,16 +140,17 @@ func _run() -> void:
 	check(patrol.charges.is_empty(), "silent running prevents new charges")
 	patrol._spawn_enemy()
 	var enemy: Node3D = patrol.enemies[0]["node"]
+	check(enemy.position.x == patrol.ENEMY_SPAWN_X and enemy.position.z == 0, "enemies enter from the right on the gameplay plane")
 	patrol._update_enemies(0.0)
 	check(patrol.enemies[0]["marker"].visible, "sonar reveals enemy label")
-	enemy.position = Vector3(0, 0, -8)
+	enemy.position = patrol.player.position + Vector3(8, 0, 0)
 	patrol.fire()
-	check(patrol.torpedoes.size() == 1, "fire spawns a torpedo")
+	check(patrol.torpedoes.size() == 1 and patrol.torpedoes[0]["target"] == enemy, "fire targets an enemy to the right")
 	patrol._update_torpedoes(0.1)
 	check(patrol.enemies.is_empty() and patrol.score == 100, "torpedo sinks an enemy and scores")
 	patrol._spawn_enemy()
 	enemy = patrol.enemies[0]["node"]
-	enemy.position = Vector3(9, 4, 20.0)
+	enemy.position = Vector3(patrol.CONVOY_LINE_X - 1, 4, 0)
 	patrol._update_enemies(0.1)
 	check(patrol.convoy == 2, "enemy passing the player damages convoy")
 	patrol._spawn_charge()
@@ -158,7 +199,6 @@ func _run() -> void:
 	patrol.set_process(false)
 	patrol.rng.seed = 1234
 	patrol.touch.firing = true
-	patrol.invulnerable = 100.0
 	for tick in range(3400):
 		if patrol.ended:
 			break
@@ -170,7 +210,7 @@ func _run() -> void:
 			break
 		if tick % 60 == 0:
 			await process_frame
-	check(patrol.ended and patrol.kills > 0, "held fire can finish a simulated patrol")
+	check(patrol.ended and patrol.elapsed >= patrol.DURATION and patrol.hull > 0 and patrol.convoy > 0 and patrol.kills > 0, "held fire survives a complete seeded patrol")
 	var test_save: String = main.save_path
 	main.queue_free()
 	await process_frame
