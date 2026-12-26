@@ -1,6 +1,7 @@
 extends Node3D
 
 signal finished(success: bool, score: int, reason: String)
+signal feedback(kind: String)
 
 const MODELS = preload("res://scripts/models.gd")
 const TOUCH = preload("res://scripts/touch_controls.gd")
@@ -242,12 +243,14 @@ func fire() -> void:
 	add_child(projectile)
 	torpedoes.append({"node": projectile, "target": target, "life": 4.0})
 	fire_timer = 0.65
+	feedback.emit("fire")
 
 func use_sonar() -> void:
 	if ended or paused or sonar_cooldown > 0:
 		return
 	sonar_timer = 7.0
 	sonar_cooldown = 9.0
+	feedback.emit("sonar")
 	_refresh_hud()
 
 func use_silent() -> void:
@@ -291,6 +294,7 @@ func _update_torpedoes(delta: float) -> void:
 			_remove_enemy(hit)
 			kills += 1
 			score += 100
+			feedback.emit("sink")
 		if hit >= 0 or shot["life"] <= 0:
 			node.queue_free()
 			torpedoes.remove_at(index)
@@ -317,6 +321,7 @@ func _damage_player(amount: int) -> void:
 		return
 	hull = maxi(0, hull - amount)
 	invulnerable = 1.2
+	feedback.emit("hit")
 
 func _refresh_hud() -> void:
 	if not is_instance_valid(hud):

@@ -18,18 +18,63 @@ func _run() -> void:
 	main.victories = 0
 	check(main.fleet["campaigns"].size() == 4, "archive loads four campaigns")
 	var menu_buttons: Array[Node] = main.screen.find_children("*", "Button", false, false)
-	if menu_buttons.size() != 2:
-		check(false, "menu offers patrol and archive")
+	if menu_buttons.size() != 3:
+		check(false, "menu offers patrol, archive and settings")
 		quit(1)
 		return
 	for child in main.screen.get_children():
 		if child is Label or child is Button:
 			check(main.screen.get_rect().encloses(child.get_rect()), "menu fits the landscape viewport: " + child.text)
 	check(not menu_buttons[0].get_rect().intersects(menu_buttons[1].get_rect()), "menu touch targets are separate")
-	menu_buttons[1].pressed.emit()
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = menu_buttons[1].get_rect().get_center()
+	click.global_position = click.position
+	var motion := InputEventMouseMotion.new()
+	motion.position = click.position
+	motion.global_position = click.position
+	root.push_input(motion, true)
 	await process_frame
-	var list := _find_archive(main.screen)
-	check(list.size() == 16, "archive displays all 16 mission stages")
+	click.pressed = true
+	click.button_mask = MOUSE_BUTTON_MASK_LEFT
+	root.push_input(click, true)
+	await process_frame
+	click = click.duplicate()
+	click.pressed = false
+	click.button_mask = 0
+	root.push_input(click, true)
+	await process_frame
+	if main.screen.find_children("*", "ScrollContainer", true, false).is_empty():
+		check(false, "archive button opens archive on pointer click")
+		quit(1)
+		return
+	for campaign_index in range(4):
+		var list := _find_archive(main.screen)
+		check(list.size() == 4, "archive displays four stages in each era")
+		check(not main.screen.find_children("*", "ScrollContainer", true, false).is_empty(), "archive has a scrollable fleet list")
+		if campaign_index < 3:
+			var tabs: Array[Node] = main.screen.find_children("*", "Button", true, false)
+			tabs[campaign_index + 2].pressed.emit()
+			await process_frame
+	main.show_menu()
+	await process_frame
+	main.screen.find_children("*", "Button", false, false)[2].pressed.emit()
+	await process_frame
+	var sliders: Array[Node] = main.screen.find_children("*", "HSlider", true, false)
+	var switches: Array[Node] = main.screen.find_children("*", "CheckButton", true, false)
+	check(sliders.size() == 2 and switches.size() == 1, "settings expose audio and haptic controls")
+	if sliders.size() == 2 and switches.size() == 1:
+		sliders[0].value = 0.25
+		sliders[1].value = 0.0
+		switches[0].button_pressed = false
+		check(is_equal_approx(main.audio.music.volume_db, linear_to_db(0.25)) and main.audio.effect_level == 0.0, "sliders adjust active audio levels")
+		var settings := ConfigFile.new()
+		check(settings.load(main.save_path) == OK and is_equal_approx(settings.get_value("settings", "music"), 0.25) and settings.get_value("settings", "effects") == 0.0 and settings.get_value("settings", "haptics") == false, "settings persist")
+		main.music_level = 1.0
+		main.effects_level = 1.0
+		main.haptics = true
+		main._load_progress()
+		check(is_equal_approx(main.music_level, 0.25) and main.effects_level == 0.0 and not main.haptics, "settings load from save")
 	main.show_menu()
 	await process_frame
 	main.screen.find_children("*", "Button", false, false)[0].pressed.emit()
@@ -39,6 +84,7 @@ func _run() -> void:
 	check(patrol.player != null and patrol.camera.current, "patrol creates a 3D world and camera")
 	patrol.use_sonar()
 	check(patrol.sonar_timer == 7.0 and patrol.sonar_cooldown == 9.0, "sonar starts and has cooldown")
+	check(main.audio.effects[0].stream == main.audio.sounds["sonar"], "sonar triggers a sound effect")
 	patrol.sonar_timer = 3.0
 	patrol.use_sonar()
 	check(patrol.sonar_timer == 3.0, "sonar cannot be reused during cooldown")
@@ -125,9 +171,18 @@ func _run() -> void:
 		if tick % 60 == 0:
 			await process_frame
 	check(patrol.ended and patrol.kills > 0, "held fire can finish a simulated patrol")
-	check(DirAccess.remove_absolute(ProjectSettings.globalize_path(main.save_path)) == OK, "test save is removed")
+	var test_save: String = main.save_path
 	main.queue_free()
 	await process_frame
+	var reloaded = load("res://main.tscn").instantiate()
+	reloaded.save_path = test_save
+	root.add_child(reloaded)
+	await process_frame
+	check(is_equal_approx(reloaded.audio.music.volume_db, linear_to_db(0.25)) and reloaded.audio.effect_level == 0.0 and not reloaded.haptics, "restarting applies saved feedback settings")
+	reloaded.queue_free()
+	await process_frame
+	await create_timer(0.1).timeout
+	check(DirAccess.remove_absolute(ProjectSettings.globalize_path(test_save)) == OK, "test save is removed")
 	if failures == 0:
 		print("Native 3D smoke tests passed")
 	quit(1 if failures else 0)

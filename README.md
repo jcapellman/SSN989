@@ -22,9 +22,12 @@ Stop enemy boats before three pass the convoy and survive 55 seconds.
 Sonar labels enemies for seven seconds; silent running halves your speed and
 prevents new depth charges for six seconds.
 
-Native best scores and escort victories are stored separately from browser
-progress; there is no automatic save migration. The native prototype does not
-yet include browser campaign progression, medals, or audio.
+Native best scores, escort victories, and settings are stored separately from
+browser progress; there is no automatic save migration. The fleet archive is
+organized by era and lists player and enemy vessels with historical sources.
+Settings control synthesized music, sound effects, and optional Android haptic
+feedback. The native prototype does not yet include browser campaign progression
+or medals.
 
 For Android, install Godot 4.4.1 export templates, OpenJDK 17, and the Android
 SDK as described in the [Godot Android export guide](https://docs.godotengine.org/en/4.4/tutorials/export/exporting_for_android.html).

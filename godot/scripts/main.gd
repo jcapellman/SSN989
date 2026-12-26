@@ -1,6 +1,7 @@
 extends Node
 
 const PATROL = preload("res://scripts/patrol.gd")
+const AUDIO = preload("res://scripts/audio.gd")
 const SAVE_PATH := "user://ssn989-native.cfg"
 
 var screen: Node
@@ -10,9 +11,17 @@ var save_warning := ""
 var save_writable := true
 var save_path := SAVE_PATH
 var fleet: Dictionary
+var music_level := 0.45
+var effects_level := 0.7
+var haptics := true
+var audio: Node
 
 func _ready() -> void:
 	_load_progress()
+	audio = AUDIO.new()
+	add_child(audio)
+	audio.set_music_level(music_level)
+	audio.set_effect_level(effects_level)
 	var file := FileAccess.open("res://data/fleet.json", FileAccess.READ)
 	if file == null:
 		push_error("Unable to open the fleet archive: %s" % error_string(FileAccess.get_open_error()))
@@ -81,10 +90,10 @@ func _menu_text(text: String, at: Vector2, font_size: int, color: Color) -> Labe
 	screen.add_child(label)
 	return label
 
-func _menu_action(text: String, callback: Callable, y: float, primary: bool) -> void:
+func _menu_action(text: String, callback: Callable, at: Vector2, width: float, primary: bool) -> void:
 	var button := _button(text, callback)
-	button.position = Vector2(72, y)
-	button.custom_minimum_size = Vector2(384, 68)
+	button.position = at
+	button.custom_minimum_size = Vector2(width, 68)
 	var ink := Color("#061d28") if primary else Color("#c6f6ee")
 	for state in ["normal", "hover", "pressed", "focus"]:
 		var style := StyleBoxFlat.new()
@@ -130,8 +139,9 @@ func show_menu() -> void:
 	_menu_text("1939   /   WORLD WAR II", Vector2(74, 235), 18, Color("#ffbd65"))
 	_menu_text("Arctic convoy escort", Vector2(72, 262), 35, ivory)
 	_menu_text("Intercept Type VIIB U-boats and keep\nthe convoy safe for 55 seconds.", Vector2(74, 320), 22, pale)
-	_menu_action("BEGIN PATROL     ›", start_patrol, 419, true)
-	_menu_action("FLEET ARCHIVE", show_archive, 501, false)
+	_menu_action("BEGIN PATROL     ›", start_patrol, Vector2(72, 419), 384, true)
+	_menu_action("FLEET ARCHIVE", show_archive, Vector2(72, 501), 220, false)
+	_menu_action("SETTINGS", show_settings, Vector2(304, 501), 152, false)
 	_menu_text("BEST SCORE   %06d      /      VICTORIES   %d" % [best_score, victories], Vector2(74, 590), 17, mint)
 	_menu_text("SARGO CLASS    /    CAPT. ELIAS MORGAN", Vector2(818, 586), 18, ivory)
 	var hint := "WASD / Arrows   Steer       Space   Fire       Q   Sonar       F   Silent running       P   Pause"
@@ -141,14 +151,24 @@ func show_menu() -> void:
 		hint = save_warning
 	_menu_text(hint, Vector2(74, 651), 18, pale if save_warning.is_empty() else Color("#ffbd65"))
 
-func show_archive() -> void:
+func show_archive(campaign_index: int = 0) -> void:
 	var layout := _panel()
 	var header := HBoxContainer.new()
 	header.add_child(_label("FLEET ARCHIVE", 32))
 	header.add_spacer(false)
 	header.add_child(_button("BACK", show_menu))
 	layout.add_child(header)
-	layout.add_child(_label("Historical classes are real; missions and matchups are alternate history. Post-modern vessels are fictional. Only the 1939 escort is playable in this prototype.", 17))
+	layout.add_child(_label("Browse both fleets by era. Missions and matchups are alternate history; future vessels are fictional.", 17))
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 8)
+	layout.add_child(tabs)
+	for index in range(fleet["campaigns"].size()):
+		var campaign: Dictionary = fleet["campaigns"][index]
+		var tab := _button(campaign["name"], show_archive.bind(index))
+		tab.custom_minimum_size = Vector2(0, 52)
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.disabled = index == campaign_index
+		tabs.add_child(tab)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -157,26 +177,91 @@ func show_archive() -> void:
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 12)
 	scroll.add_child(list)
-	for campaign in fleet["campaigns"]:
-		list.add_child(_label("%s  /  %s  —  %s" % [campaign["name"], campaign["years"], campaign["commander"]], 26))
-		for stage in campaign["fleet"]:
-			var availability := "PLAYABLE" if campaign["id"] == "ww2" and stage["year"] == 1939 else "ARCHIVE ONLY"
-			list.add_child(_label("%s  •  %s" % [stage["year"], availability], 20))
-			for role in ["player", "enemy", "boss"]:
-				if not stage.has(role):
-					continue
-				var vessel: Dictionary = stage[role]
-				list.add_child(_label("%s: %s — %s" % [role.to_upper(), vessel["name"], vessel["detail"]], 18))
-				if vessel.has("source"):
-					var link := LinkButton.new()
-					link.text = "Historical source: %s" % vessel["source"]
-					link.uri = vessel["source"]
-					link.add_theme_font_size_override("font_size", 15)
-					list.add_child(link)
+	var campaign: Dictionary = fleet["campaigns"][campaign_index]
+	list.add_child(_label("%s  /  %s  —  %s" % [campaign["name"], campaign["years"], campaign["commander"]], 26))
+	for stage in campaign["fleet"]:
+		var availability := "PLAYABLE" if campaign["id"] == "ww2" and stage["year"] == 1939 else "ARCHIVE ONLY"
+		list.add_child(_label("%s  •  %s" % [stage["year"], availability], 20))
+		for role in ["player", "enemy", "boss"]:
+			if not stage.has(role):
+				continue
+			var vessel: Dictionary = stage[role]
+			list.add_child(_label("%s: %s — %s" % [role.to_upper(), vessel["name"], vessel["detail"]], 18))
+			if vessel.has("source"):
+				var link := LinkButton.new()
+				link.text = "VIEW HISTORICAL SOURCE  ↗"
+				link.uri = vessel["source"]
+				link.custom_minimum_size.y = 44
+				link.add_theme_font_size_override("font_size", 16)
+				list.add_child(link)
+
+func show_settings() -> void:
+	var layout := _panel()
+	var header := HBoxContainer.new()
+	header.add_child(_label("SETTINGS", 32))
+	header.add_spacer(false)
+	header.add_child(_button("BACK", show_menu))
+	layout.add_child(header)
+	layout.add_child(_label("Audio and feedback", 24))
+	_add_volume_control(layout, "MUSIC", music_level, _set_music_level)
+	_add_volume_control(layout, "SOUND EFFECTS", effects_level, _set_effects_level)
+	var feedback_toggle := CheckButton.new()
+	feedback_toggle.text = "HAPTIC FEEDBACK"
+	feedback_toggle.custom_minimum_size = Vector2(0, 56)
+	feedback_toggle.button_pressed = haptics
+	feedback_toggle.toggled.connect(_set_haptics)
+	layout.add_child(feedback_toggle)
+	layout.add_child(_label("Vibration requires a supported Android device. Settings are saved on this device.", 18))
+	if not save_warning.is_empty():
+		layout.add_child(_label(save_warning, 18))
+
+func _add_volume_control(layout: VBoxContainer, title: String, value: float, callback: Callable) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	row.custom_minimum_size.y = 64
+	layout.add_child(row)
+	var name_label := _label(title, 21)
+	name_label.custom_minimum_size.x = 210
+	row.add_child(name_label)
+	var slider := HSlider.new()
+	slider.min_value = 0
+	slider.max_value = 1
+	slider.step = 0.05
+	slider.value = value
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.custom_minimum_size.y = 52
+	row.add_child(slider)
+	var amount := _label("%d%%" % roundi(value * 100), 21)
+	amount.custom_minimum_size.x = 75
+	row.add_child(amount)
+	slider.value_changed.connect(func(level: float) -> void:
+		amount.text = "%d%%" % roundi(level * 100)
+		callback.call(level)
+	)
+
+func _set_music_level(value: float) -> void:
+	music_level = clampf(value, 0, 1)
+	audio.set_music_level(music_level)
+	_save_progress()
+
+func _set_effects_level(value: float) -> void:
+	effects_level = clampf(value, 0, 1)
+	audio.set_effect_level(effects_level)
+	_save_progress()
+
+func _set_haptics(enabled: bool) -> void:
+	haptics = enabled
+	_save_progress()
+
+func _feedback(kind: String) -> void:
+	audio.play_effect(kind)
+	if haptics and OS.get_name() == "Android" and (kind == "hit" or kind == "sink"):
+		Input.vibrate_handheld(90 if kind == "hit" else 45)
 
 func start_patrol() -> void:
 	var patrol := PATROL.new()
 	patrol.finished.connect(_patrol_finished)
+	patrol.feedback.connect(_feedback)
 	_replace_screen(patrol)
 
 func _patrol_finished(success: bool, score: int, reason: String) -> void:
@@ -212,6 +297,15 @@ func _load_progress() -> void:
 		best_score = maxi(0, saved_score)
 	if saved_victories is int:
 		victories = maxi(0, saved_victories)
+	var saved_music = config.get_value("settings", "music", music_level)
+	var saved_effects = config.get_value("settings", "effects", effects_level)
+	var saved_haptics = config.get_value("settings", "haptics", haptics)
+	if (saved_music is float or saved_music is int) and is_finite(float(saved_music)):
+		music_level = clampf(float(saved_music), 0, 1)
+	if (saved_effects is float or saved_effects is int) and is_finite(float(saved_effects)):
+		effects_level = clampf(float(saved_effects), 0, 1)
+	if saved_haptics is bool:
+		haptics = saved_haptics
 
 func _save_progress() -> void:
 	if not save_writable:
@@ -219,6 +313,9 @@ func _save_progress() -> void:
 	var config := ConfigFile.new()
 	config.set_value("escort", "best_score", best_score)
 	config.set_value("escort", "victories", victories)
+	config.set_value("settings", "music", music_level)
+	config.set_value("settings", "effects", effects_level)
+	config.set_value("settings", "haptics", haptics)
 	var result := config.save(save_path)
 	if result != OK:
 		save_warning = "Could not save native progress: %s" % error_string(result)
