@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { ERAS, clamp, eraForKills, overlaps } from './core.js';
+import { ERAS, clamp, eraForKills, overlaps, CAMPAIGNS, MISSION_IDS, MEDALS, serviceRank, campaignUnlocked, missionUnlocked } from './core.js';
 import { loadProgress, saveProgress } from './progress.js';
 
 const source = readFileSync(new URL('./game.js', import.meta.url), 'utf8')
@@ -43,14 +43,16 @@ function storage() {
 }
 
 function setup(store = storage()) {
+  saveProgress({ service: { missions: ['ww2/escort', 'ww2/minefield', 'ww2/deep'] } }, store);
   const ids = ['vessel', 'hull', 'health', 'kills', 'score', 'depth', 'overlay',
     'overlay-title', 'overlay-copy', 'start', 'game-status', 'era-status', 'notice',
     'mission-select', 'boat-select', 'torpedo-select', 'objective', 'tools-status',
-    'sonar', 'decoy', 'best-score', 'pause', 'sound-toggle', 'fullscreen', 'install', 'game'];
+    'campaign-select', 'sonar', 'decoy', 'ability', 'best-score', 'pause', 'sound-toggle', 'fullscreen', 'install', 'game'];
   const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
   elements.game.width = 960;
   elements.game.height = 540;
   elements.game.getContext = () => ({});
+  elements['campaign-select'].value = 'ww2';
   elements['mission-select'].value = 'escort';
   elements['torpedo-select'].value = 'standard';
   const touch = Object.fromEntries(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].map(key => {
@@ -67,12 +69,12 @@ function setup(store = storage()) {
   document.createElement = () => new Element();
   for (const [id, element] of Object.entries(elements)) {
     element.owner = document;
-    element.isButton = ['start', 'sonar', 'decoy', 'pause', 'sound-toggle', 'fullscreen', 'install'].includes(id);
+    element.isButton = ['start', 'sonar', 'decoy', 'ability', 'pause', 'sound-toggle', 'fullscreen', 'install'].includes(id);
   }
   for (const button of Object.values(touch)) { button.owner = document; button.isButton = true; }
   const audio = { start: async () => {}, setPaused() {}, shot() {}, ping() {}, damage() {}, explosion() {}, unlock() {}, toggle: () => false };
   const context = {
-    ERAS, clamp, eraForKills, overlaps, Element, window, document, navigator: {},
+    ERAS, clamp, eraForKills, overlaps, CAMPAIGNS, MISSION_IDS, MEDALS, serviceRank, campaignUnlocked, missionUnlocked, Element, window, document, navigator: {},
     requestAnimationFrame() {},
     createSoundSystem: () => audio,
     createOptions: () => ({ reducedEffects: true, vibrate() {} }),
@@ -199,30 +201,27 @@ test('torpedo tradeoffs damage a boss and deep victory requires a boss kill', ()
   assert.equal(h.elements['game-status'].textContent, 'MISSION COMPLETE');
 });
 
-test('unlock is saved and selected starting boat remains the minimum across patrols', () => {
+test('kill milestones preserve legacy unlocks without changing the campaign vessel', () => {
   const store = storage();
   const h = setup(store);
-  let g = h.start('deep');
+  let g = h.start();
   g.kills = 4;
   g.enemies.push({ x: 350, y: 285, w: 90, h: 28, speed: 0, health: 1, phase: 0, behavior: 'patrol' });
   g.torpedoes.push(projectile(350, 285));
   h.api.update(0.01);
   assert.equal(loadProgress(store).unlockedEra, 1);
-  assert.equal(h.elements['boat-select'].children[1].disabled, false);
+  assert.match(h.elements.vessel.innerHTML, /SARGO/);
   g.player.health = 20;
   g.charges.push({ x: g.player.x, y: g.player.y, w: 18, h: 18, speed: 0 });
   h.api.update(0.01);
-  h.elements['boat-select'].value = '1';
-  g = h.start('deep');
-  assert.match(h.elements.vessel.innerHTML, /SKIPJACK/);
+  g = h.start();
   g.kills = 5;
   h.api.update(0.01);
-  assert.match(h.elements.vessel.innerHTML, /SKIPJACK/);
+  assert.match(h.elements.vessel.innerHTML, /SARGO/);
   g.player.health = 20;
   g.charges.push({ x: g.player.x, y: g.player.y, w: 18, h: 18, speed: 0 });
   h.api.update(0.01);
-  assert.equal(h.elements['boat-select'].value, '1');
-  assert.equal(setup(store).elements['boat-select'].children[1].disabled, false);
+  assert.equal(loadProgress(store).unlockedEra, 1);
 });
 
 test('touch start, movement and fire use pointer controls and release correctly', () => {

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ssn989-v4';
+const CACHE_NAME = 'ssn989-v6';
 const APP_SHELL = [
   './',
   './index.html',

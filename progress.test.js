@@ -14,6 +14,7 @@ function expected(fields = {}) {
     achievements: [],
     campaignNode: 0,
     highScores: [],
+    service: { missions: (fields.completedMissions || []).filter(id => ['escort', 'minefield', 'deep', 'volcanic'].includes(id)).map(id => `ww2/${id}`), medals: [] },
     ...fields
   };
 }
