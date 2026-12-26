@@ -95,10 +95,15 @@ func _run() -> void:
 			for role in ["player", "enemy", "boss"]:
 				if stage.has(role):
 					var name: String = stage[role]["name"]
-					var boat: Node3D = models.submarine(main.fleet["profiles"][name], role != "player", name)
+					var boat = models.submarine(main.fleet["profiles"][name], role != "player", name)
+					root.add_child(boat)
+					check(boat.propellers.size() == models.SHAPES.CLASSES[name][5] and boat.wakes.size() == boat.propellers.size(), "each shaft has a propeller and bubble wake for " + name)
+					var angle: float = boat.propellers[0].rotation.z
+					boat._process(0.1)
+					check(boat.propellers[0].rotation.z != angle and boat.wakes[0].emitting and not boat.wakes[0].local_coords, "propeller turns and emits a world-space bubble trail for " + name)
 					check(boat.get_child_count() >= 5 and boat.get_child_count() <= 18, "detailed model has bounded draw calls for " + name)
 					var vertices := 0
-					for piece: MeshInstance3D in boat.get_children():
+					for piece: MeshInstance3D in boat.find_children("*", "MeshInstance3D", true, false):
 						vertices += piece.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size()
 					check(vertices > 4000, "model contains detailed geometry for " + name)
 					check(boat.get_child(0).mesh is ArrayMesh, "hull is a class-shaped mesh for " + name)
@@ -109,7 +114,7 @@ func _run() -> void:
 					boat.free()
 	var sargo: Node3D = models.submarine(main.fleet["profiles"]["SARGO CLASS"], false, "SARGO CLASS")
 	var tench: Node3D = models.submarine(main.fleet["profiles"]["TENCH CLASS"], false, "TENCH CLASS")
-	check(sargo.get_child(4).mesh.get_aabb() != tench.get_child(4).mesh.get_aabb(), "WWII fittings vary")
+	check(sargo.find_children("Fittings*", "MeshInstance3D", false, false)[0].mesh.get_aabb() != tench.find_children("Fittings*", "MeshInstance3D", false, false)[0].mesh.get_aabb(), "WWII fittings vary")
 	sargo.free()
 	tench.free()
 	var old_boat: Node3D = models.submarine(main.fleet["profiles"]["TYPE VIIB"], true, "TYPE VIIB")
@@ -142,6 +147,12 @@ func _run() -> void:
 	await process_frame
 	var patrol = main.screen
 	patrol.set_process(false)
+	check(patrol.seabed[0].find_children("*", "MultiMeshInstance3D", true, false).size() == 2, "seabed includes instanced pebbles and seaweed")
+	var boom: AudioStreamWAV = main.audio.sounds["sink"]
+	var tail_energy := 0.0
+	for sample in range(int(boom.mix_rate * 0.5), int(boom.mix_rate * 1.2), 50):
+		tail_energy += absf(float(boom.data.decode_s16(sample * 2)) / 32767.0)
+	check(boom.get_length() > 1.5 and tail_energy > 0.1, "explosion sound includes a sustained noisy rumble")
 	check(patrol.player != null and patrol.camera.current, "patrol creates a 3D world and camera")
 	check(patrol.camera.projection == Camera3D.PROJECTION_ORTHOGONAL and patrol.camera.position.z > 0, "camera shows a side-on view")
 	check(patrol.player.position.x < 0 and is_zero_approx(patrol.player.position.z), "player starts on the left gameplay plane")
@@ -170,9 +181,13 @@ func _run() -> void:
 	check(patrol.silent_timer == 6.0 and patrol.silent_cooldown == 18.0, "silent running starts")
 	patrol.toggle_pause()
 	var paused_elapsed: float = patrol.elapsed
+	var paused_propeller: float = patrol.player.propellers[0].rotation.z
 	patrol._process(0.5)
+	patrol.player._process(0.5)
 	check(patrol.elapsed == paused_elapsed, "paused patrol does not advance")
+	check(patrol.player.propellers[0].rotation.z == paused_propeller and patrol.player.wakes[0].speed_scale == 0, "pause freezes propulsion and bubble simulation")
 	patrol.toggle_pause()
+	check(patrol.player.throttle < 1.0 and patrol.player.wakes[0].speed_scale > 0, "silent-running propulsion resumes at reduced speed")
 	patrol.charge_timer = 0.0
 	patrol._process(0.01)
 	check(patrol.charges.is_empty(), "silent running prevents new charges")
@@ -181,17 +196,23 @@ func _run() -> void:
 	check(enemy.position.x == patrol.ENEMY_SPAWN_X and enemy.position.z == 0, "enemies enter from the right on the gameplay plane")
 	patrol._update_enemies(0.0)
 	check(patrol.enemies[0]["marker"].visible, "sonar reveals enemy label")
-	enemy.position = patrol.player.position + Vector3(8, 0, 0)
+	enemy.position = patrol.player.position + Vector3(10, 2, 0)
 	patrol.fire()
-	check(patrol.torpedoes.size() == 1 and patrol.torpedoes[0]["target"] == enemy, "fire targets an enemy to the right")
+	check(patrol.torpedoes.size() == 1 and not patrol.torpedoes[0].has("target"), "WWII torpedoes have no homing target")
+	patrol._update_torpedoes(0.2)
+	check(patrol.enemies.size() == 1 and patrol.torpedoes[0]["node"].position.y == patrol.player.position.y, "torpedo runs straight and misses an enemy at another depth")
+	enemy.position.y = patrol.player.position.y
 	patrol._update_torpedoes(0.1)
 	check(patrol.enemies.is_empty() and patrol.score == 100, "torpedo sinks an enemy and scores")
+	check(patrol.air_alert >= 3 and patrol.air_target_x == patrol.player.position.x, "a sinking warns the Luftwaffe of the player's last location")
+	check(main.audio.effects[posmod(main.audio.next_effect - 2, main.audio.effects.size())].stream == boom, "sinking plays the explosion sound through the settings-controlled audio")
 	check(patrol.explosions.size() == 1 and patrol.explosions[0]["node"].get_child(0) is Sprite3D, "sinking an enemy creates a sprite explosion")
 	check(patrol.debris.size() > 4, "sinking a boat breaks its hull and fittings into actual mesh debris")
 	var debris_start: Vector3 = patrol.debris[0]["node"].position
 	patrol.toggle_pause()
 	patrol._process(0.4)
 	check(patrol.explosions[0]["elapsed"] == 0.0, "explosion animation pauses")
+	check(patrol.air_alert >= 3, "air strike countdown pauses")
 	patrol.toggle_pause()
 	patrol._update_explosions(0.3)
 	check(patrol.explosions[0]["node"].get_child(0).frame > 0, "explosion sprite advances animation frames")
@@ -207,6 +228,7 @@ func _run() -> void:
 	patrol.enemies[0]["fire_timer"] = 0.0
 	patrol._update_enemies(0.0)
 	check(patrol.enemy_torpedoes.size() == 1, "an in-range U-boat fires a torpedo")
+	check(patrol.enemies[0]["fire_timer"] <= 3.5, "U-boat reload is faster")
 	if not patrol.enemy_torpedoes.is_empty():
 		check(patrol.enemy_torpedoes[0]["direction"].x < 0, "enemy torpedo travels towards the player")
 		var before_pause: Vector3 = patrol.enemy_torpedoes[0]["node"].position
@@ -224,6 +246,14 @@ func _run() -> void:
 		patrol._update_enemy_torpedoes(1.0)
 		check(patrol.enemy_torpedoes.is_empty() and patrol.hull == 85, "enemy torpedo hits once and damages hull")
 	patrol._remove_enemy(0)
+	patrol.hull = 100
+	patrol.invulnerable = 0
+	patrol._spawn_enemy()
+	enemy = patrol.enemies[0]["node"]
+	enemy.position = patrol.player.position + Vector3(6.0, 0, 0)
+	patrol.invulnerable = 1.0
+	patrol._update_enemies(0.0)
+	check(patrol.hull == 20 and patrol.enemies.is_empty(), "ramming removes 80 percent hull even during weapon invulnerability")
 	patrol.hull = 100
 	patrol.invulnerable = 0
 	patrol._spawn_enemy()
@@ -272,26 +302,71 @@ func _run() -> void:
 	patrol._process(0.01)
 	check(patrol.ended and main.victories == 1, "convoy loss ends the patrol without a victory")
 	main.start_patrol()
-	await process_frame
 	patrol = main.screen
 	patrol.set_process(false)
+	await process_frame
+	patrol._alert_aircraft()
+	var reported_x: float = patrol.player.position.x
+	patrol.player.position.x = 0.0
+	for tick in range(60):
+		patrol._update_air_raid(0.1)
+	check(is_instance_valid(patrol.aircraft) and not patrol.bombs.is_empty(), "a warned aircraft pass drops bombs")
+	if not patrol.bombs.is_empty():
+		check(absf(patrol.bombs[0]["node"].position.x - reported_x) <= 2.5, "bombs target the reported location, not the moved player")
+		var bomb_position: Vector3 = patrol.bombs[0]["node"].position
+		var aircraft_position: Vector3 = patrol.aircraft.position
+		patrol.toggle_pause()
+		patrol._process(1.0)
+		check(patrol.bombs[0]["node"].position == bomb_position and patrol.aircraft.position == aircraft_position, "pausing freezes aircraft and falling bombs")
+		patrol.toggle_pause()
+		patrol.bombs[0]["node"].position = patrol.player.position + Vector3(0, 0.2, 0)
+		patrol._update_air_raid(0.1)
+		check(patrol.hull == 70, "air-dropped bombs explode and damage the player")
+		check(main.audio.effects[posmod(main.audio.next_effect - 2, main.audio.effects.size())].stream == main.audio.sounds["bomb"], "bomb detonation plays an explosion effect")
+	for tick in range(100):
+		patrol._update_air_raid(0.1)
+	check(not is_instance_valid(patrol.aircraft) and patrol.bombs.is_empty(), "aircraft and bombs leave or expire after a pass")
+	main.start_patrol()
+	patrol = main.screen
+	patrol.set_process(false)
+	await process_frame
 	patrol.rng.seed = 1234
 	patrol.touch.firing = true
+	var scenery_covered := true
 	for tick in range(3400):
 		if patrol.ended:
 			break
+		if not patrol.enemies.is_empty():
+			patrol.player.position.y = patrol.enemies[0]["node"].position.y
+		else:
+			patrol.player.position.y = 6.0
+		var cruise_x := 8.0
+		if not patrol.bombs.is_empty():
+			cruise_x = -12.0 if patrol.air_target_x > -2.0 else 8.0
+		for charge in patrol.charges:
+			if absf(charge.position.x - cruise_x) < 2.0 and absf(charge.position.y - patrol.player.position.y) < 3.0:
+				cruise_x -= 4.0
+		patrol.player.position.x = cruise_x
 		patrol._process(1.0 / 60.0)
+		var left_edge := INF
+		var right_edge := -INF
+		for tile in patrol.seabed:
+			left_edge = minf(left_edge, tile.position.x - 13.0)
+			right_edge = maxf(right_edge, tile.position.x + 13.0)
+		scenery_covered = scenery_covered and left_edge <= -22.0 and right_edge >= 22.0
 		check(patrol.enemies.size() <= patrol.ENEMY_LIMIT, "enemy count remains bounded")
 		check(patrol.torpedoes.size() <= patrol.TORPEDO_LIMIT, "torpedo count remains bounded")
 		check(patrol.charges.size() <= patrol.CHARGE_LIMIT, "depth charge count remains bounded")
 		check(patrol.enemy_torpedoes.size() <= patrol.ENEMY_TORPEDO_LIMIT, "enemy torpedo count remains bounded")
 		check(patrol.explosions.size() <= patrol.EXPLOSION_LIMIT, "explosion count remains bounded")
 		check(patrol.debris.size() <= patrol.DEBRIS_LIMIT, "wreckage count remains bounded")
+		check(patrol.bombs.size() <= patrol.BOMB_LIMIT, "air-raid bomb count remains bounded")
 		if patrol.ended:
 			break
 		if tick % 60 == 0:
 			await process_frame
-	check(patrol.ended and patrol.elapsed >= patrol.DURATION and patrol.hull > 0 and patrol.convoy > 0 and patrol.kills > 0, "held fire survives a complete seeded patrol")
+	check(patrol.ended and patrol.elapsed >= patrol.DURATION and patrol.hull > 0 and patrol.convoy > 0 and patrol.kills > 0, "depth-matched fire and bomb avoidance survive a complete seeded patrol (time %.1f, hull %d, convoy %d, kills %d)" % [patrol.elapsed, patrol.hull, patrol.convoy, patrol.kills])
+	check(scenery_covered, "scrolling seabed covers the landscape viewport through tile wraps")
 	var test_save: String = main.save_path
 	main.queue_free()
 	await process_frame

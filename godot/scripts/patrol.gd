@@ -5,6 +5,8 @@ signal feedback(kind: String)
 
 const MODELS = preload("res://scripts/models.gd")
 const TOUCH = preload("res://scripts/touch_controls.gd")
+const SEABED = preload("res://scripts/seabed.gd")
+const SUBMARINE = preload("res://scripts/submarine_motion.gd")
 const DURATION := 55.0
 const ENEMY_LIMIT := 10
 const TORPEDO_LIMIT := 16
@@ -14,9 +16,10 @@ const EXPLOSION_LIMIT := 8
 const DEBRIS_LIMIT := 48
 const ENEMY_SPAWN_X := 23.0
 const CONVOY_LINE_X := -23.0
-const SCENERY_SPAN := 52.0
+const SCENERY_SPAN := 78.0
+const BOMB_LIMIT := 8
 
-var player: Node3D
+var player: SUBMARINE
 var camera: Camera3D
 var touch: Control
 var hud: Label
@@ -30,6 +33,13 @@ var charges: Array[Node3D] = []
 var enemy_torpedoes: Array[Dictionary] = []
 var explosions: Array[Dictionary] = []
 var debris: Array[Dictionary] = []
+var bombs: Array[Dictionary] = []
+var aircraft: Node3D
+var air_alert := -1.0
+var air_cooldown := 0.0
+var air_target_x := 0.0
+var air_drop_timer := 0.0
+var air_drops := 0
 var seabed: Array[Node3D] = []
 var elapsed := 0.0
 var hull := 100
@@ -75,7 +85,6 @@ func _create_world() -> void:
 	sun.light_energy = 0.8
 	sun.shadow_enabled = false
 	add_child(sun)
-	MODELS.box(self, Vector3(60, 2, 8), Vector3(0, -12, -3), Color("#263d3d"))
 	MODELS.box(self, Vector3(60, 0.2, 8), Vector3(0, 9.5, -4), Color("#629c9e"))
 	var convoy_ship := Node3D.new()
 	convoy_ship.position = Vector3(-12, 8.6, -4)
@@ -84,15 +93,11 @@ func _create_world() -> void:
 	MODELS.box(convoy_ship, Vector3(4.0, 1.1, 13.0), Vector3.ZERO, Color("#657571"))
 	MODELS.box(convoy_ship, Vector3(2.5, 1.6, 3.2), Vector3(0, 1.3, 1), Color("#8d9991"))
 	MODELS.box(convoy_ship, Vector3(0.25, 2.0, 0.25), Vector3(0, 2.9, 1), Color("#8d9991"))
-	for i in range(14):
-		var rock := SphereMesh.new()
-		rock.radius = 1.0 + float(i % 4) * 0.6
-		rock.height = rock.radius * 1.1
-		rock.radial_segments = 8
-		rock.rings = 4
-		var x := -26.0 + float(i) * SCENERY_SPAN / 14.0
-		var z := -3.0 - float(i % 3)
-		seabed.append(MODELS.part(self, rock, Vector3(x, -10.8, z), Color("#354c49")))
+	for x in [-26.0, 0.0, 26.0]:
+		var tile: Node3D = SEABED.tile()
+		tile.position.x = x
+		add_child(tile)
+		seabed.append(tile)
 	player = MODELS.submarine(player_profile, false, player_class)
 	player.position = Vector3(-10, 0, 0)
 	player.rotation.y = -PI / 2.0
@@ -175,6 +180,7 @@ func _process(delta: float) -> void:
 		direction = touch.steering
 	direction = direction.limit_length(1.0)
 	var speed := 7.0 * (0.5 if silent_timer > 0 else 1.0)
+	player.set_propulsion(0.35 if silent_timer > 0 else 1.0)
 	player.position.x = clampf(player.position.x + direction.x * speed * delta, -16.0, 8.0)
 	player.position.y = clampf(player.position.y - direction.y * speed * delta, -7.0, 6.0)
 	for rock in seabed:
@@ -197,6 +203,7 @@ func _process(delta: float) -> void:
 	_update_charges(delta)
 	_update_explosions(delta)
 	_update_debris(delta)
+	_update_air_raid(delta)
 	if hull <= 0:
 		_finish(false, "Your submarine was lost.")
 	elif convoy <= 0:
@@ -226,7 +233,11 @@ func toggle_pause() -> void:
 	paused = not paused
 	touch.reset_controls()
 	pause_button.text = "RESUME" if paused else "PAUSE"
-	status.text = "PATROL PAUSED" if paused else "SARGO CLASS  •  Enemies approach from the right"
+	player.set_propulsion(0.35 if silent_timer > 0 else 1.0, paused)
+	for enemy in enemies:
+		var boat := enemy["node"] as SUBMARINE
+		boat.set_propulsion(1.0, paused)
+	_refresh_hud()
 
 func _spawn_enemy() -> void:
 	var enemy: Node3D = MODELS.submarine(enemy_profile, true, enemy_class)
@@ -241,7 +252,7 @@ func _spawn_enemy() -> void:
 	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	marker.no_depth_test = true
 	enemy.add_child(marker)
-	enemies.append({"node": enemy, "marker": marker, "fire_timer": rng.randf_range(3.0, 5.0)})
+	enemies.append({"node": enemy, "marker": marker, "fire_timer": rng.randf_range(0.8, 1.4)})
 
 func _fire_enemy_torpedo(enemy: Node3D) -> void:
 	var projectile: Node3D = MODELS.torpedo(true)
@@ -260,19 +271,11 @@ func _spawn_charge() -> void:
 func fire() -> void:
 	if ended or paused or fire_timer > 0.0 or torpedoes.size() >= TORPEDO_LIMIT:
 		return
-	var target: Node3D
-	var nearest := INF
-	for enemy in enemies:
-		var node: Node3D = enemy["node"]
-		var distance := player.position.distance_squared_to(node.position)
-		if node.position.x > player.position.x and distance < nearest:
-			target = node
-			nearest = distance
 	var projectile: Node3D = MODELS.torpedo()
 	projectile.position = player.position + Vector3(4.5, 0, 0)
 	projectile.rotation.y = -PI / 2.0
 	add_child(projectile)
-	torpedoes.append({"node": projectile, "target": target, "life": 4.0})
+	torpedoes.append({"node": projectile, "life": 4.0})
 	fire_timer = 0.65
 	feedback.emit("fire")
 
@@ -301,10 +304,11 @@ func _update_enemies(delta: float) -> void:
 		enemy["fire_timer"] -= delta
 		if enemy["fire_timer"] <= 0.0 and node.position.x < 19.0 and node.position.x > player.position.x + 6.0 and enemy_torpedoes.size() < ENEMY_TORPEDO_LIMIT:
 			_fire_enemy_torpedo(node)
-			enemy["fire_timer"] = rng.randf_range(6.0, 8.0)
-		if node.position.distance_to(player.position) < 2.5:
-			_remove_enemy(index)
-			_damage_player(25)
+			enemy["fire_timer"] = rng.randf_range(2.5, 3.5)
+		var contact := (node.position - player.position).abs()
+		if contact.x < 8.5 and contact.y < 0.75 and contact.z < 1.0:
+			_destroy_enemy(index, false)
+			_damage_player(80, true)
 		elif node.position.x < CONVOY_LINE_X:
 			_remove_enemy(index)
 			convoy -= 1
@@ -313,10 +317,7 @@ func _update_torpedoes(delta: float) -> void:
 	for index in range(torpedoes.size() - 1, -1, -1):
 		var shot: Dictionary = torpedoes[index]
 		var node: Node3D = shot["node"]
-		var target = shot["target"]
 		var direction := Vector3.RIGHT
-		if is_instance_valid(target) and not target.is_queued_for_deletion():
-			direction = node.position.direction_to(target.position)
 		var previous := node.position
 		node.position += direction * 22.0 * delta
 		node.look_at(node.position + direction, Vector3.BACK)
@@ -326,16 +327,11 @@ func _update_torpedoes(delta: float) -> void:
 			var enemy: Node3D = enemies[enemy_index]["node"]
 			var segment := node.position - previous
 			var fraction := clampf((enemy.position - previous).dot(segment) / segment.length_squared(), 0.0, 1.0) if segment.length_squared() > 0 else 0.0
-			if (previous + segment * fraction).distance_to(enemy.position) < 2.5:
+			if (previous + segment * fraction).distance_to(enemy.position) < 0.75:
 				hit = enemy_index
 				break
 		if hit >= 0:
-			_spawn_explosion(enemies[hit]["node"].position)
-			_break_vessel(enemies[hit]["node"])
-			_remove_enemy(hit)
-			kills += 1
-			score += 100
-			feedback.emit("sink")
+			_destroy_enemy(hit)
 		if hit >= 0 or shot["life"] <= 0:
 			node.queue_free()
 			torpedoes.remove_at(index)
@@ -381,9 +377,7 @@ func _update_explosions(delta: float) -> void:
 			explosions.remove_at(index)
 
 func _break_vessel(vessel: Node3D) -> void:
-	for child in vessel.get_children():
-		if not child is MeshInstance3D:
-			continue
+	for child in vessel.find_children("*", "MeshInstance3D", true, false):
 		var piece := child as MeshInstance3D
 		if debris.size() >= DEBRIS_LIMIT:
 			debris[0]["node"].queue_free()
@@ -446,12 +440,73 @@ func _remove_enemy(index: int) -> void:
 	node.queue_free()
 	enemies.remove_at(index)
 
-func _damage_player(amount: int) -> void:
-	if invulnerable > 0:
+func _damage_player(amount: int, collision: bool = false) -> void:
+	if invulnerable > 0 and not collision:
 		return
 	hull = maxi(0, hull - amount)
 	invulnerable = 1.2
 	feedback.emit("hit")
+
+func _destroy_enemy(index: int, scored: bool = true) -> void:
+	_spawn_explosion(enemies[index]["node"].position)
+	_break_vessel(enemies[index]["node"])
+	_remove_enemy(index)
+	if scored:
+		kills += 1
+		score += 100
+	feedback.emit("sink")
+	_alert_aircraft()
+
+func _alert_aircraft() -> void:
+	if air_alert >= 0 or is_instance_valid(aircraft):
+		return
+	air_alert = maxf(3.0, air_cooldown)
+	air_target_x = player.position.x
+	feedback.emit("alarm")
+
+func _update_air_raid(delta: float) -> void:
+	air_cooldown = maxf(0, air_cooldown - delta)
+	if air_alert >= 0:
+		air_alert -= delta
+		if air_alert <= 0:
+			air_alert = -1
+			aircraft = MODELS.bomber()
+			aircraft.position = Vector3(25, 8.0, 0)
+			add_child(aircraft)
+			air_drops = 3
+			air_drop_timer = 0.0
+			air_cooldown = 12.0
+	if is_instance_valid(aircraft):
+		aircraft.position.x -= 12.0 * delta
+		air_drop_timer -= delta
+		if aircraft.position.x <= air_target_x + 2.5 and air_drops > 0 and air_drop_timer <= 0 and bombs.size() < BOMB_LIMIT:
+			var bomb: Node3D = MODELS.bomb()
+			bomb.position = Vector3(air_target_x + (air_drops - 2) * 2.5, 7.5, 0)
+			add_child(bomb)
+			bombs.append({"node": bomb, "speed": 1.0, "life": 8.0})
+			air_drops -= 1
+			air_drop_timer = 0.25
+		if aircraft.position.x < -27:
+			aircraft.queue_free()
+			aircraft = null
+	for index in range(bombs.size() - 1, -1, -1):
+		var payload: Dictionary = bombs[index]
+		var bomb: Node3D = payload["node"]
+		payload["speed"] += 2.2 * delta
+		var previous := bomb.position
+		bomb.position.y -= payload["speed"] * delta
+		payload["life"] -= delta
+		var crossed_player := absf(bomb.position.x - player.position.x) < 1.2 and previous.y >= player.position.y and bomb.position.y <= player.position.y
+		if crossed_player or bomb.position.distance_to(player.position) < 1.2 or bomb.position.y < -10.0:
+			_spawn_explosion(bomb.position)
+			feedback.emit("bomb")
+			if crossed_player or bomb.position.distance_to(player.position) < 1.2:
+				_damage_player(30)
+			bomb.queue_free()
+			bombs.remove_at(index)
+		elif payload["life"] <= 0:
+			bomb.queue_free()
+			bombs.remove_at(index)
 
 func _refresh_hud() -> void:
 	if not is_instance_valid(hud):
@@ -461,6 +516,14 @@ func _refresh_hud() -> void:
 	silent_button.text = "SILENT  %ds" % ceili(silent_cooldown) if silent_cooldown > 0 else "SILENT  [F]"
 	sonar_button.disabled = sonar_cooldown > 0
 	silent_button.disabled = silent_cooldown > 0
+	if paused:
+		status.text = "PATROL PAUSED"
+	elif air_alert >= 0:
+		status.text = "LUFTWAFFE ALERT  •  Air strike in %ds - move away from your last position!" % ceili(air_alert)
+	elif is_instance_valid(aircraft) or not bombs.is_empty():
+		status.text = "AIR RAID  •  Avoid the falling bombs!"
+	else:
+		status.text = "SARGO CLASS  •  Straight-running torpedoes - match the enemy's depth"
 
 func _finish(success: bool, reason: String) -> void:
 	if ended:

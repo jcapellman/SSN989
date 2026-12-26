@@ -22,13 +22,26 @@ fire, Q for sonar, F for silent running, and P to pause. The 3D patrol uses
 a side-scrolling view: steer horizontally or change depth, and intercept
 U-boats approaching from the right. On a touchscreen,
 drag on the left to steer and hold FIRE on the right; use the onscreen sonar,
-silent-running, and pause buttons. Torpedoes auto-track the nearest U-boat ahead.
+silent-running, and pause buttons. WWII torpedoes travel straight ahead:
+match a U-boat's depth before firing.
 Stop enemy boats before three pass the convoy and survive 55 seconds.
 U-boats launch orange torpedoes toward your position; steer away from their path.
+They reload in 2.5–3.5 seconds. Ramming a submarine costs 80 hull points, even
+while temporarily protected from weapon damage.
 Destroyed boats produce an animated explosion sprite and break into their actual
 hull and fitting meshes. Water drag slows the wreckage; heavy hull sections sink,
 lighter fittings drift upward, and all fragments expire. These are bounded visual
 effects, not a full fluid/rigid-body simulation, and do not affect collisions.
+Sinkings reveal your last position to the Luftwaffe: a three-second warning
+precedes a bomber pass dropping three bombs around that location. Move away
+before they arrive. Air responses are rate-limited and remain dangerous during
+silent running. This mechanic belongs to the game's alternate-history scenario,
+not a claim about real 1939 submarine operations.
+The scrolling seabed includes layered sediment, rippled sand, rock shelves,
+instanced pebbles and kelp, and wreck fragments.
+Every submarine has animated screws or pump-jet rotors and rising bubble wakes,
+in combat and in the archive. Silent running reduces player propulsion effects;
+pausing freezes propellers and bubbles with the patrol.
 Sonar labels enemies for seven seconds; silent running halves your speed and
 prevents new depth charges for six seconds.
 

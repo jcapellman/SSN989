@@ -2,6 +2,7 @@ extends RefCounted
 
 const SHAPES = preload("res://scripts/fleet_shapes.gd")
 const HULL_SHADER = preload("res://art/hull_weathering.gdshader")
+const MOTION = preload("res://scripts/submarine_motion.gd")
 static var model_cache: Dictionary = {}
 
 static func material(color: Color, roughness: float = 0.8) -> StandardMaterial3D:
@@ -24,11 +25,11 @@ static func box(parent: Node3D, size: Vector3, position: Vector3, color: Color) 
 	mesh.size = size
 	return part(parent, mesh, position, color)
 
-static func submarine(profile: Dictionary, enemy: bool, vessel_name: String) -> Node3D:
+static func submarine(profile: Dictionary, enemy: bool, vessel_name: String) -> MOTION:
 	var cache_key := vessel_name + str(enemy)
 	if model_cache.has(cache_key):
 		return model_cache[cache_key].instantiate()
-	var boat := Node3D.new()
+	var boat := MOTION.new()
 	if not SHAPES.CLASSES.has(vessel_name):
 		push_error("No detailed model configuration for %s" % vessel_name)
 		return boat
@@ -132,7 +133,7 @@ static func submarine(profile: Dictionary, enemy: bool, vessel_name: String) -> 
 	if future:
 		_future_modules(boat, radius, family == "abyssal", enemy)
 	_batch_fittings(boat)
-	for child in boat.get_children():
+	for child in boat.find_children("*", "", true, false):
 		child.owner = boat
 	var scene := PackedScene.new()
 	var packed := scene.pack(boat)
@@ -167,9 +168,14 @@ static func _deck_gun(boat: Node3D, at: Vector3, color: Color, size: float = 1.0
 static func _propulsor(boat: Node3D, at: Vector3, pumpjet: bool, color: Color) -> void:
 	var shaft := _cylinder(boat, 0.035, 0.55, at, color)
 	shaft.rotation.x = PI / 2
+	var rotor := Node3D.new()
+	rotor.name = "Propeller%d" % boat.get_child_count()
+	rotor.position = at + Vector3(0, 0, 0.12)
+	boat.add_child(rotor)
 	for blade in range(7 if pumpjet else 5):
-		var fin := part(boat, SHAPES.fin(0.3, 0.15, 0.06), at + Vector3(0, 0, 0.12), Color("#9c9970"))
+		var fin := part(rotor, SHAPES.fin(0.3, 0.15, 0.06), Vector3.ZERO, Color("#9c9970"))
 		fin.rotation = Vector3(0.25, 0, TAU * blade / (7.0 if pumpjet else 5.0))
+	_batch_fittings(rotor)
 	if pumpjet:
 		var shroud := TorusMesh.new()
 		shroud.inner_radius = 0.32
@@ -177,6 +183,36 @@ static func _propulsor(boat: Node3D, at: Vector3, pumpjet: bool, color: Color) -
 		shroud.rings = 24
 		shroud.ring_segments = 12
 		part(boat, shroud, at + Vector3(0, 0, 0.12), color, Vector3(PI / 2, 0, 0))
+	var wake := CPUParticles3D.new()
+	wake.name = "BubbleWake%d" % boat.get_child_count()
+	wake.position = at + Vector3(0, 0, 0.35)
+	wake.amount = 24
+	wake.lifetime = 2.4
+	wake.local_coords = false
+	wake.direction = Vector3(0, 0.2, 1)
+	wake.spread = 12.0
+	wake.gravity = Vector3(0, 0.6, 0)
+	wake.initial_velocity_min = 1.2
+	wake.initial_velocity_max = 2.2
+	wake.scale_amount_min = 0.4
+	wake.scale_amount_max = 1.1
+	var bubble := SphereMesh.new()
+	bubble.radius = 0.07
+	bubble.height = 0.14
+	bubble.radial_segments = 8
+	bubble.rings = 4
+	wake.mesh = bubble
+	var foam := material(Color(0.7, 0.9, 1.0, 0.45))
+	foam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	foam.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	foam.vertex_color_use_as_albedo = true
+	wake.material_override = foam
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0))
+	fade.set_color(1, Color(1, 1, 1, 0))
+	fade.add_point(0.15, Color.WHITE)
+	wake.color_ramp = fade
+	boat.add_child(wake)
 
 static func _missile_hatches(boat: Node3D, vessel_name: String, radius: float, top: float, dark: Color, edge: Color) -> void:
 	if vessel_name.begins_with("VIRGINIA") or vessel_name == "LOS ANGELES CLASS":
@@ -216,8 +252,8 @@ static func _batch_fittings(boat: Node3D) -> void:
 	# Keep hull sections separate for breakup; combine fittings by material to limit draw calls.
 	var groups: Dictionary = {}
 	var materials: Dictionary = {}
-	for child: MeshInstance3D in boat.get_children():
-		if child.name.begins_with("HullSection"):
+	for child in boat.get_children():
+		if not child is MeshInstance3D or child.name.begins_with("HullSection"):
 			continue
 		var mat := child.material_override as StandardMaterial3D
 		var key := str(mat.albedo_color) + str(mat.emission_enabled) + str(mat.emission)
@@ -271,4 +307,25 @@ static func charge() -> Node3D:
 	mesh.radial_segments = 10
 	mesh.rings = 6
 	part(node, mesh, Vector3.ZERO, Color("#b98866"))
+	return node
+
+static func bomber() -> Node3D:
+	var plane := Node3D.new()
+	var body := CapsuleMesh.new()
+	body.radius = 0.2
+	body.height = 3.5
+	body.radial_segments = 12
+	body.rings = 6
+	part(plane, body, Vector3.ZERO, Color("#6c7564"), Vector3(0, 0, PI / 2))
+	box(plane, Vector3(1.0, 0.08, 4.2), Vector3(0.15, 0, 0), Color("#485648")).rotation.x = 0.3
+	box(plane, Vector3(0.6, 0.06, 1.7), Vector3(1.2, 0.08, 0), Color("#485648"))
+	box(plane, Vector3(0.55, 0.5, 0.05), Vector3(1.2, 0.3, 0), Color("#485648"))
+	box(plane, Vector3(0.65, 0.15, 0.3), Vector3(-0.45, 0.24, 0), Color("#92bdc6"))
+	return plane
+
+static func bomb() -> Node3D:
+	var node := Node3D.new()
+	_cylinder(node, 0.16, 0.75, Vector3.ZERO, Color("#999060"))
+	box(node, Vector3(0.45, 0.2, 0.05), Vector3(0, 0.38, 0), Color("#e0c77c"))
+	box(node, Vector3(0.05, 0.2, 0.45), Vector3(0, 0.38, 0), Color("#e0c77c"))
 	return node
