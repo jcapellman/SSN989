@@ -1,1 +1,23 @@
-# SSN989
+# SSN 989: Silent Running
+
+A side-scrolling submarine arcade game. Sink enemy submarines, avoid depth
+charges and collisions, and unlock faster, more capable submarines as your
+patrol progresses. Advancing to a new era also repairs some hull damage.
+
+## Play
+
+Serve this directory over HTTP, for example:
+
+```sh
+python3 -m http.server 8000
+```
+
+Open <http://localhost:8000>. Move with WASD or the arrow keys, hold Space
+to fire, and press P or use the pause button to pause and resume. Touch
+controls are available on touch devices. Your patrol ends when your hull
+integrity reaches zero.
+
+Sink 5 enemies to unlock the Skipjack class and 12 to unlock the Seawolf
+class. Each submarine has improved speed and torpedo reload time.
+
+Run the focused game-rule tests with `npm test` (Node.js required).

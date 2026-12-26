@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#061719">
+  <title>SSN 989 — Silent Running</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="SSN 989 home"><span class="brand-mark">◈</span> SSN<span>989</span></a>
+      <div class="top-right"><span class="status-dot"></span> ARCADE SIMULATION <span class="top-divider"></span> 01 / NORTH ATLANTIC</div>
+    </header>
+
+    <section class="intro">
+      <div>
+        <p class="eyebrow"><span></span> SINGLE PLAYER CAMPAIGN</p>
+        <h1>Silent <em>Running.</em></h1>
+        <p class="subtitle">Dive deep. Hunt quietly. Make every torpedo count.</p>
+      </div>
+      <div class="mission-label"><span>YOUR MISSION</span><strong>Rule the depths<span>.</span></strong></div>
+    </section>
+
+    <section class="game-frame" aria-label="Submarine arcade game">
+      <div class="hud">
+        <div class="hud-item vessel"><span>ACTIVE VESSEL</span><strong id="vessel">GATO CLASS <small> / 1943</small></strong></div>
+        <div class="hud-item integrity"><span>HULL INTEGRITY</span><div class="hull-row"><div class="hull-track"><i id="hull"></i></div><strong id="health">100%</strong></div></div>
+        <div class="hud-item"><span>HOSTILES SUNK</span><strong id="kills">00</strong></div>
+        <div class="hud-item score"><span>MISSION SCORE</span><strong id="score">000000</strong></div>
+      </div>
+      <div class="viewport">
+        <canvas id="game" width="960" height="540" aria-label="Side-scrolling submarine combat"></canvas>
+        <div class="canvas-top"><span>◉ &nbsp; NORTH ATLANTIC</span><span id="depth">DEPTH &nbsp; 180 M</span></div>
+        <div class="overlay" id="overlay">
+          <div class="overlay-content">
+            <div class="overlay-kicker"><span></span> THE OCEAN IS YOUR BATTLEFIELD</div>
+            <h2 id="overlay-title">RUN SILENT.<br><em>STRIKE FIRST.</em></h2>
+            <p id="overlay-copy">Take command beneath the waves. Sink hostile submarines, evade falling depth charges, and evolve your fleet through the ages.</p>
+            <button id="start" type="button">BEGIN PATROL <span>↗</span></button>
+            <div class="overlay-foot">NO CREW. NO BACKUP. JUST YOU AND THE DEEP.</div>
+          </div>
+        </div>
+        <div class="notice" id="notice" aria-live="polite"></div>
+      </div>
+      <div class="game-footer">
+        <div><span class="live-dot"></span> <strong id="game-status">AWAITING ORDERS</strong><span class="footer-divider">/</span> <span id="era-status">WORLD WAR II ERA</span></div>
+        <div><button id="pause" class="pause-button" type="button">PAUSE / RESUME</button><span class="footer-right">SONAR ACTIVE <span>⌁</span></span></div>
+      </div>
+    </section>
+
+    <section class="below">
+      <div class="controls">
+        <p class="section-label">01 <span>/</span> FLIGHT CONTROLS</p>
+        <div class="control-list">
+          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span>or arrow keys</span><strong>MOVE</strong></div>
+          <div><kbd class="wide">SPACE</kbd><strong>FIRE TORPEDO</strong></div>
+          <div><kbd>P</kbd><strong>PAUSE</strong></div>
+        </div>
+      </div>
+      <div class="progression">
+        <p class="section-label">02 <span>/</span> FLEET PROGRESSION</p>
+        <div class="era-list">
+          <div><b>01</b><span><strong>GATO CLASS</strong><small>WWII · START</small></span></div>
+          <div><b>02</b><span><strong>SKIPJACK CLASS</strong><small>COLD WAR · 5 SINKS</small></span></div>
+          <div><b>03</b><span><strong>SEAWOLF CLASS</strong><small>MODERN · 12 SINKS</small></span></div>
+        </div>
+      </div>
+    </section>
+    <div class="touch-controls" aria-label="Touch controls">
+      <div class="touch-direction"><button data-key="ArrowUp" aria-label="Move up">↑</button><div><button data-key="ArrowLeft" aria-label="Move left">←</button><button data-key="ArrowDown" aria-label="Move down">↓</button><button data-key="ArrowRight" aria-label="Move right">→</button></div></div>
+      <button data-key="Space" class="touch-fire">FIRE<br>◎</button>
+    </div>
+    <footer><span>SSN 989 <i> / </i> AN ARCADE EXPERIENCE</span><span>BUILT FOR THE DEEP &nbsp; ◈</span></footer>
+  </main>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
