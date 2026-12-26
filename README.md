@@ -3,6 +3,64 @@
 A side-scrolling submarine arcade game following four generations of the
 Morgan family from World War II into the near future.
 
+## Native Android 3D prototype
+
+The separate [`godot/`](godot/) project is a Godot 4.4.1 3D vertical slice.
+Open `godot/project.godot` in Godot and run the project, or run
+`godot --path godot`. It includes a main menu, the full fleet archive, and
+the first WWII escort mission only. The submarine models are primitive
+prototypes, not finished historical artwork. Other archive entries are
+informational and are not playable in the native prototype.
+
+On desktop, use WASD or the arrow keys to steer and change depth, Space to
+fire, Q for sonar, F for silent running, and P to pause. On a touchscreen,
+drag on the left to steer and hold FIRE on the right; use the onscreen sonar,
+silent-running, and pause buttons. Torpedoes auto-track the nearest U-boat ahead.
+Stop enemy boats before three pass the convoy and survive 55 seconds.
+Sonar labels enemies for seven seconds; silent running halves your speed and
+prevents new depth charges for six seconds.
+
+Native best scores and escort victories are stored separately from browser
+progress; there is no automatic save migration. The native prototype does not
+yet include browser campaign progression, medals, or audio.
+
+For Android, install Godot 4.4.1 export templates, OpenJDK 17, and the Android
+SDK as described in the [Godot Android export guide](https://docs.godotengine.org/en/4.4/tutorials/export/exporting_for_android.html).
+Configure the editor's Java and Android SDK paths, then export the included
+`Android` preset as a debug APK. Google Play distribution requires additional
+release signing, current target API compliance, and an Android App Bundle.
+Android export and physical-device performance have not yet been verified.
+
+### Build a test APK with GitHub Actions
+
+The [Android test APK workflow](.github/workflows/android-apk.yml) builds the native
+prototype on pushes and pull requests that change the game or workflow. Once the
+workflow is on the default branch, you can also open **Actions > Android test APK >
+Run workflow** and choose a branch. It installs Godot 4.4.1, Android SDK tools, and
+Java 17, runs the browser/archive and native smoke tests, and verifies the APK's
+debug signature. No repository secrets are required.
+
+Open a successful run, download **ssn989-android-debug-\<run number\>** under
+**Artifacts**, and extract the ZIP. Transfer `ssn989-debug.apk` to your Android
+device, open it, and allow installation from that source when prompted.
+Alternatively, install over USB with `adb install ssn989-debug.apk`. Artifacts
+expire after 14 days and include a SHA-256 checksum.
+
+The APK supports ARM64 devices and x86_64 emulators, not older 32-bit-only phones.
+Each run generates a new debug signing key: uninstall an earlier prototype build
+before installing a new one if Android reports a signature conflict. Uninstalling
+removes the native save. These are test builds, not Play Store releases; successful
+export does not establish device performance or rendering quality.
+
+To run the native smoke tests with Godot installed:
+
+```sh
+godot --headless --path godot --script res://tests/smoke.gd
+```
+
+The native archive uses campaign data generated from `core.js`; after changing
+that data, run `node godot/tools/export_fleet.mjs` and commit the updated JSON.
+
 ## Play
 
 Serve this directory over HTTP, for example:
