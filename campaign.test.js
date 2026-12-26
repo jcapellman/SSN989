@@ -7,7 +7,7 @@ import { loadProgress, saveProgress } from './progress.js';
 
 const source = readFileSync(new URL('./game.js', import.meta.url), 'utf8')
   .replace(/^import .* from .*;\s*$/gm, '')
-  + '\nglobalThis.api = { update, get game() { return game; }, get state() { return state; } };';
+  + '\nglobalThis.api = { update, draw, get game() { return game; }, get state() { return state; } };';
 
 class Element {
   constructor() { this.listeners = {}; this.style = {}; this.dataset = {}; this.children = []; this.value = ''; }
@@ -17,6 +17,7 @@ class Element {
   append(...children) { this.children.push(...children); }
   showModal() { this.open = true; }
   close() { this.open = false; }
+  getContext() { return {}; }
   querySelectorAll() { return this.children; }
   setAttribute() {}
   focus() {}
@@ -34,7 +35,14 @@ function setup(store, random = Math.random) {
   const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
   elements.game.width = 960;
   elements.game.height = 540;
-  elements.game.getContext = () => ({});
+  const drawingOperations = [];
+  const drawingContext = new Proxy({
+    createLinearGradient: () => { drawingOperations.push('gradient'); return { addColorStop() {} }; },
+    createRadialGradient: () => { drawingOperations.push('radialGradient'); return { addColorStop() {} }; }
+  }, {
+    get(target, key) { return key in target ? target[key] : () => { drawingOperations.push(key); }; }
+  });
+  elements.game.getContext = () => drawingContext;
   elements['campaign-select'].value = 'ww2';
   elements['campaign-select'].options = CAMPAIGNS.map(campaign => ({ value: campaign.id }));
   elements['mission-select'].value = 'escort';
@@ -56,10 +64,14 @@ function setup(store, random = Math.random) {
   const audio = { start: async () => {}, setPaused() {}, shot() {}, ping() {}, damage() {}, explosion() {}, unlock() {}, toggle: () => false };
   const math = Object.create(Math);
   math.random = random;
+  const artwork = [];
+  const visualOptions = { reducedEffects: true, vibrate() {} };
   const context = {
     ERAS, clamp, eraForKills, overlaps, CAMPAIGNS, MISSION_IDS, MEDALS, serviceRank, campaignUnlocked, missionUnlocked, Element, window, document, navigator: {}, requestAnimationFrame() {},
     Math: math,
-    createSoundSystem: () => audio, createOptions: () => ({ reducedEffects: true, vibrate() {} }),
+    createSoundSystem: () => audio, createOptions: () => visualOptions,
+    createVesselRenderer: () => ({ draw(_ctx, _x, _y, _w, _h, name, friendly) { artwork.push({ name, friendly }); } }),
+    createSceneryRenderer: () => ({ draw() {} }),
     loadProgress: () => loadProgress(store), saveProgress: value => saveProgress(value, store)
   };
   runInNewContext(source, context);
@@ -70,7 +82,7 @@ function setup(store, random = Math.random) {
     game.enemyTimer = game.bossTimer = game.chargeTimer = 1000;
     return game;
   }
-  return { api: context.api, elements, buttons, store, window, start };
+  return { api: context.api, elements, buttons, store, window, start, artwork, drawingOperations, visualOptions };
 }
 
 test('campaign unlocks, awards credits and persists scores and achievements only once per ending', () => {
@@ -326,6 +338,13 @@ test('archive lists all eras, both fleets, source links, and mission availabilit
   assert.match(first.children[1].textContent, /SARGO/);
   assert.match(first.children[2].textContent, /TYPE VIIB/);
   assert.match(first.children[1].children[0].href, /^https:/);
+  assert.equal(first.children[1].children[1].width, 300);
+  assert.deepEqual(h.artwork.slice(0, 2), [
+    { name: 'SARGO CLASS', friendly: true },
+    { name: 'TYPE VIIB', friendly: false }
+  ]);
+  assert.ok(h.artwork.some(item => item.name === 'TYPE XXI' && !item.friendly));
+  assert.ok(h.artwork.some(item => item.name === 'SSN 989 ABYSSAL' && item.friendly));
   assert.match(sections[0].children[4].children[3].textContent, /TYPE XXI/);
   assert.match(sections[3].children[0].textContent, /FICTIONAL/);
   const last = sections[3].children[4];
@@ -334,6 +353,62 @@ test('archive lists all eras, both fleets, source links, and mission availabilit
   assert.match(last.children[3].textContent, /QUANTUM PULSE/);
   h.elements['archive-close'].dispatch('click');
   assert.equal(h.elements['archive-dialog'].open, false);
+});
+
+test('gameplay draws the mission vessel and assigned opponents while leaving drones separate', () => {
+  const h = setup();
+  const game = h.start();
+  game.mission = 'volcanic';
+  game.enemies = [
+    { x: 400, y: 200, w: 90, h: 28, behavior: 'patrol', vessel: 'TYPE VIIC/41' },
+    { x: 600, y: 200, w: 150, h: 44, behavior: 'boss', vessel: 'TYPE XXI', health: 5, maxHealth: 5 },
+    { x: 700, y: 200, w: 50, h: 20, behavior: 'drone', vessel: 'AUTONOMOUS DRONE' }
+  ];
+  h.api.draw();
+  assert.deepEqual(h.artwork, [
+    { name: 'TYPE VIIC/41', friendly: false },
+    { name: 'TYPE XXI', friendly: false },
+    { name: 'TENCH CLASS', friendly: true }
+  ]);
+});
+
+test('mission scenery and combat objects render without changing gameplay, including reduced effects and hidden mines', () => {
+  const h = setup();
+  const game = h.start();
+  game.enemies = [{ x: 700, y: 200, w: 50, h: 20, behavior: 'drone' }];
+  game.mines = [{ x: 350, y: 285, w: 26, h: 26 }];
+  game.torpedoes = [{ x: 200, y: 180, w: 24, h: 5 }];
+  game.charges = [{ x: 400, y: 180, w: 18, h: 18 }];
+  game.salvage = [{ x: 500, y: 300, w: 24, h: 20 }];
+  for (const mission of MISSION_IDS) {
+    game.mission = mission;
+    const before = JSON.stringify(game);
+    h.drawingOperations.length = 0;
+    h.api.draw();
+    assert.equal(JSON.stringify(game), before, mission);
+    assert.equal(h.drawingOperations.filter(op => op === 'save').length, h.drawingOperations.filter(op => op === 'restore').length);
+  }
+  game.mission = 'minefield';
+  game.sonarTimer = 0;
+  h.drawingOperations.length = 0;
+  h.api.draw();
+  const hiddenGradients = h.drawingOperations.filter(op => op === 'gradient').length;
+  const reducedArcs = h.drawingOperations.filter(op => op === 'arc').length;
+  game.sonarTimer = 1;
+  h.drawingOperations.length = 0;
+  h.api.draw();
+  assert.equal(h.drawingOperations.filter(op => op === 'gradient').length, hiddenGradients + 1);
+  game.sonarTimer = 0;
+  h.visualOptions.reducedEffects = false;
+  game.rings = [{ x: 200, y: 200, radius: 25, life: 0.3, maxLife: 0.55 }];
+  game.particles = [
+    { x: 200, y: 200, life: 0.5, size: 5, color: '#b8a58a', kind: 'silt' },
+    { x: 200, y: 200, life: 0.5, size: 3, color: '#a6b0a1', kind: 'debris' }
+  ];
+  h.drawingOperations.length = 0;
+  h.api.draw();
+  assert.ok(h.drawingOperations.filter(op => op === 'arc').length > reducedArcs);
+  assert.equal(h.drawingOperations.filter(op => op === 'radialGradient').length, 2);
 });
 
 test('each mission uses its assigned player and enemy classes and increasingly capable opponents', () => {

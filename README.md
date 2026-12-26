@@ -24,11 +24,15 @@ Open <http://localhost:8000>. Move with WASD or the arrow keys, hold Space
 to fire, and press P or use the pause button to pause and resume. Touch
 controls are overlaid on the game for touch devices. Your patrol ends when
 your hull integrity reaches zero. Surface caustics, drifting silt, light
-shafts, parallax terrain, and blast shockwaves are rendered in the canvas.
+shafts, textured parallax seabeds, wrecks, surface ships, wakes, and blast
+effects are rendered in the canvas. Reduced visual effects limit animated
+particles and lighting for less capable devices.
 
 Choose an unlocked campaign, mission, and torpedo type before beginning.
 Select **Fleet Archive** on the patrol menu to browse every era, including
-locked missions, player submarines, opposing classes, and historical sources.
+locked missions, illustrated player submarines, opposing classes, and
+historical sources. The original, stylized submarine profiles reflect each
+class's distinctive features; they are not scale technical drawings.
 Each mission assigns a period-appropriate vessel; replaying an earlier mission
 uses that mission's vessel.
 Standard torpedoes are fast and reload quickly; heavy torpedoes are slower
