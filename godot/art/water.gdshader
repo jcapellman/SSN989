@@ -2,6 +2,7 @@ shader_type spatial;
 
 uniform sampler2D water_detail : source_color, repeat_enable, filter_linear_mipmap;
 varying vec3 local_position;
+#include "res://art/underwater_lighting.gdshaderinc"
 
 void vertex() {
 	local_position = VERTEX;
@@ -13,6 +14,7 @@ void fragment() {
 	float crosswave = sin(local_position.x * 3.2 - local_position.z * 2.1 - TIME * 0.8);
 	float foam = smoothstep(1.25, 1.8, wave + crosswave);
 	float mapped_ripple = texture(water_detail, local_position.xz * 0.35 + vec2(TIME * 0.025, TIME * 0.01)).r;
+	NORMAL = relief_normal(NORMAL, VERTEX, mapped_ripple, 0.05);
 	ALBEDO = mix(vec3(0.12, 0.35, 0.38), vec3(0.35, 0.61, 0.60), clamp(0.2 + 0.15 * wave + 0.2 * foam + 0.3 * mapped_ripple, 0.0, 1.0));
 	ROUGHNESS = 0.23 + 0.1 * (1.0 - foam);
 	SPECULAR = 0.6;

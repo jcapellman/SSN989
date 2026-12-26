@@ -14,8 +14,11 @@ static func tile(variant: int = 0) -> Node3D:
 		var y0 := height(x0, variant)
 		var y1 := height(x1, variant)
 		var points := [Vector3(x0, y0, 1), Vector3(x1, y1, 1), Vector3(x0, -13, 1), Vector3(x1, -13, 1), Vector3(x0, y0, -7), Vector3(x1, y1, -7)]
-		for index in [0, 1, 2, 1, 3, 2, 0, 4, 1, 1, 4, 5]:
-			mesh.set_uv(Vector2((points[index].x + 13) / 26.0, (points[index].y + 13) / 4.0))
+		var indices := [0, 1, 2, 1, 3, 2, 0, 4, 1, 1, 4, 5]
+		for vertex in range(indices.size()):
+			var index: int = indices[vertex]
+			var v: float = (points[index].y + 13) / 4.0 if vertex < 6 else (points[index].z + 7) / 8.0
+			mesh.set_uv(Vector2((points[index].x + 13) / 26.0, v))
 			mesh.add_vertex(points[index])
 	mesh.generate_normals()
 	var ground := MeshInstance3D.new()

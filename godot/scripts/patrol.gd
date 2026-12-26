@@ -7,6 +7,7 @@ const MODELS = preload("res://scripts/models.gd")
 const TOUCH = preload("res://scripts/touch_controls.gd")
 const SEABED = preload("res://scripts/seabed.gd")
 const SUBMARINE = preload("res://scripts/submarine_motion.gd")
+const WATER_EFFECTS = preload("res://scripts/underwater_effects.gd")
 const DURATION := 55.0
 const ENEMY_LIMIT := 10
 const TORPEDO_LIMIT := 16
@@ -19,6 +20,8 @@ const CONVOY_LINE_X := -23.0
 const SCENERY_SPAN := 78.0
 const BOMB_LIMIT := 8
 const WATER_SURFACE_Y := 9.6
+const TORPEDO_CAPACITY := 24
+const TORPEDO_RELOAD := 3.0
 
 var player: SUBMARINE
 var camera: Camera3D
@@ -50,6 +53,8 @@ var kills := 0
 var enemy_timer := 3.0
 var charge_timer := 7.0
 var fire_timer := 0.0
+var torpedo_ammo := TORPEDO_CAPACITY
+var suspended_particles: CPUParticles3D
 var sonar_timer := 0.0
 var sonar_cooldown := 0.0
 var silent_timer := 0.0
@@ -92,6 +97,7 @@ func _create_world() -> void:
 	water_material.shader = preload("res://art/water.gdshader")
 	water_material.set_shader_parameter("water_detail", preload("res://art/water_detail.svg"))
 	water.material_override = water_material
+	suspended_particles = WATER_EFFECTS.create(self)
 	var convoy_ship := Node3D.new()
 	convoy_ship.position = Vector3(-12, 8.6, -4)
 	convoy_ship.rotation.y = -PI / 2.0
@@ -239,6 +245,7 @@ func toggle_pause() -> void:
 	paused = not paused
 	touch.reset_controls()
 	pause_button.text = "RESUME" if paused else "PAUSE"
+	suspended_particles.speed_scale = 0.0 if paused else 1.0
 	player.set_propulsion(0.35 if silent_timer > 0 else 1.0, paused)
 	for enemy in enemies:
 		var boat := enemy["node"] as SUBMARINE
@@ -275,15 +282,17 @@ func _spawn_charge() -> void:
 	charges.append(charge)
 
 func fire() -> void:
-	if ended or paused or fire_timer > 0.0 or torpedoes.size() >= TORPEDO_LIMIT:
+	if ended or paused or fire_timer > 0.0 or torpedo_ammo <= 0 or torpedoes.size() >= TORPEDO_LIMIT:
 		return
 	var projectile: Node3D = MODELS.torpedo()
 	projectile.position = player.position + Vector3(4.5, 0, 0)
 	projectile.rotation.y = -PI / 2.0
 	add_child(projectile)
 	torpedoes.append({"node": projectile, "life": 4.0})
-	fire_timer = 0.65
+	torpedo_ammo -= 1
+	fire_timer = TORPEDO_RELOAD
 	feedback.emit("fire")
+	_refresh_hud()
 
 func use_sonar() -> void:
 	if ended or paused or sonar_cooldown > 0:
@@ -517,7 +526,8 @@ func _update_air_raid(delta: float) -> void:
 func _refresh_hud() -> void:
 	if not is_instance_valid(hud):
 		return
-	hud.text = "ESCORT  %02ds    HULL %d%%    CONVOY %d/3    SUNK %d    SCORE %d" % [ceili(maxf(0, DURATION - elapsed)), hull, convoy, kills, score]
+	var tube_status := "EMPTY" if torpedo_ammo == 0 else ("%ds" % ceili(fire_timer) if fire_timer > 0 else "READY")
+	hud.text = "ESCORT %02ds   HULL %d%%   CONVOY %d/3   TORPEDOES %d/%d %s   SUNK %d   SCORE %d" % [ceili(maxf(0, DURATION - elapsed)), hull, convoy, torpedo_ammo, TORPEDO_CAPACITY, tube_status, kills, score]
 	sonar_button.text = "SONAR  %ds" % ceili(sonar_cooldown) if sonar_cooldown > 0 else "SONAR  [Q]"
 	silent_button.text = "SILENT  %ds" % ceili(silent_cooldown) if silent_cooldown > 0 else "SILENT  [F]"
 	sonar_button.disabled = sonar_cooldown > 0
