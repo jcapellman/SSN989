@@ -10,8 +10,12 @@ some hull damage.
 Serve this directory over HTTP, for example:
 
 ```sh
-python3 -m http.server 8000
+npm start
 ```
+
+Install Node.js if needed, then run `npm start` from this directory in Windows
+or WSL. The server uses Node.js built-ins and requires no Python or npm package
+install. It listens at <http://localhost:8000>.
 
 The game uses original Web Audio synthesis for its low underwater music bed,
 sonar pings, torpedo launches, hull hits, and explosions. Press **SOUND ON**
