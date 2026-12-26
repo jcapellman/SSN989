@@ -12,6 +12,7 @@ the first WWII escort mission only. The submarine models are primitive
 prototypes, not finished historical artwork. Other archive entries are
 informational and are not playable in the native prototype.
 
+The native Android game supports both landscape orientations, not portrait.
 On desktop, use WASD or the arrow keys to steer and change depth, Space to
 fire, Q for sonar, F for silent running, and P to pause. On a touchscreen,
 drag on the left to steer and hold FIRE on the right; use the onscreen sonar,
