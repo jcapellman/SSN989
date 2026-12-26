@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="256" viewBox="0 0 2048 256">
+  <defs>
+    <radialGradient id="fire">
+      <stop stop-color="#fffef0"/>
+      <stop offset=".22" stop-color="#ffe986"/>
+      <stop offset=".55" stop-color="#ffac35"/>
+      <stop offset=".8" stop-color="#df552a"/>
+      <stop offset="1" stop-color="#773b36" stop-opacity=".25"/>
+    </radialGradient>
+    <radialGradient id="smoke">
+      <stop stop-color="#b9c8c7" stop-opacity=".75"/>
+      <stop offset=".5" stop-color="#66777b" stop-opacity=".65"/>
+      <stop offset="1" stop-color="#304952" stop-opacity="0"/>
+    </radialGradient>
+    <path id="cloud" d="M-88-20Q-104-52-78-64Q-76-89-46-79Q-22-105-1-79Q25-107 49-81Q84-90 86-60Q108-48 86-18Q114 13 84 33Q87 64 60 63Q48 94 20 75Q-8 104-28 77Q-56 91-66 63Q-99 67-91 37Q-114 6-88-20Z"/>
+    <path id="flare" d="M-10-16L-16-69-4-46 9-112 16-43 38-60 25-20 92-42 57-9 109 10 48 17 62 43 22 28 13 97-1 52-25 79-23 29-63 51-44 14-106 5-51-8-75-43-28-24Z"/>
+    <path id="lobes" d="M-48-18Q-65-39-41-48Q-24-61-7-43Q11-67 30-47Q55-48 49-21Q68-1 45 12Q52 40 26 36Q12 60-6 37Q-34 53-41 26Q-66 14-48-18Z"/>
+    <g id="embers" fill="#ffc966">
+      <path d="M-80-80l-13-18 6 20ZM67-78l10-21-3 23ZM96-2l22-8-20 14ZM-90 46l-23 11 25-5ZM40 85l10 26-3-28Z"/>
+      <path d="M-23-107l-3-12 7 11ZM112 28l8 4-9 2ZM-115-13l-7-1 8-4Z"/>
+    </g>
+  </defs>
+  <g transform="translate(128 128)">
+    <use href="#flare" fill="url(#fire)" transform="scale(.45 .6)"/>
+    <use href="#lobes" fill="#fff9bc" transform="scale(.3)"/>
+  </g>
+  <g transform="translate(384 128)">
+    <use href="#cloud" fill="url(#smoke)" transform="scale(.65)"/>
+    <use href="#flare" fill="url(#fire)" transform="rotate(13) scale(.9)"/>
+    <use href="#lobes" fill="url(#fire)" transform="scale(.85)"/>
+    <use href="#embers" transform="scale(.8)"/>
+  </g>
+  <g transform="translate(640 128)">
+    <use href="#cloud" fill="url(#smoke)" transform="scale(1.05)"/>
+    <use href="#flare" fill="url(#fire)" transform="rotate(-8) scale(1.02)"/>
+    <use href="#lobes" fill="url(#fire)" transform="rotate(23) scale(1.45)"/>
+    <use href="#lobes" fill="#fff0ab" opacity=".6" transform="translate(-13 8) scale(.6)"/>
+    <use href="#embers"/>
+  </g>
+  <g transform="translate(896 128)">
+    <use href="#cloud" fill="url(#smoke)" transform="rotate(13) scale(1.2)"/>
+    <use href="#cloud" fill="url(#fire)" transform="scale(.88)"/>
+    <use href="#flare" fill="url(#fire)" opacity=".8" transform="rotate(27) scale(.87)"/>
+    <use href="#lobes" fill="url(#fire)" transform="translate(-16 -7) scale(.8)"/>
+    <use href="#lobes" fill="url(#fire)" transform="translate(32 16) scale(.65)"/>
+    <use href="#embers" opacity=".7"/>
+  </g>
+  <g transform="translate(1152 128)">
+    <use href="#cloud" fill="url(#smoke)" transform="rotate(-9) scale(1.2)"/>
+    <use href="#cloud" fill="url(#fire)" opacity=".65" transform="rotate(12) scale(.8)"/>
+    <use href="#lobes" fill="url(#fire)" transform="translate(-22 -11) scale(.7)"/>
+    <use href="#lobes" fill="url(#fire)" transform="translate(30 19) scale(.55)"/>
+    <use href="#embers" opacity=".45"/>
+  </g>
+  <g transform="translate(1408 128)">
+    <use href="#cloud" fill="url(#smoke)" transform="rotate(8) scale(1.18)"/>
+    <use href="#lobes" fill="url(#fire)" opacity=".5" transform="translate(-25 -16) scale(.75)"/>
+    <use href="#lobes" fill="url(#smoke)" transform="translate(24 14) scale(1.1)"/>
+    <use href="#embers" opacity=".25"/>
+  </g>
+  <g transform="translate(1664 128)" opacity=".65">
+    <use href="#cloud" fill="url(#smoke)" transform="rotate(20) scale(1.25 .98)"/>
+    <use href="#lobes" fill="url(#smoke)" transform="translate(-25 -20) scale(1.3)"/>
+    <use href="#lobes" fill="url(#fire)" opacity=".2" transform="translate(11 14) scale(.65)"/>
+  </g>
+  <g transform="translate(1920 128)" opacity=".3">
+    <use href="#cloud" fill="url(#smoke)" transform="rotate(31) scale(1.23 .9)"/>
+    <use href="#lobes" fill="url(#smoke)" transform="translate(20 -10) scale(1.5)"/>
+  </g>
+</svg>

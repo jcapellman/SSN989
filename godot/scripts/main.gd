@@ -245,21 +245,19 @@ func show_vessel(campaign_index: int, vessel: Dictionary, enemy: bool) -> void:
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-35, -25, 0)
 	world.add_child(light)
-	var model: Node3D = MODELS.submarine(fleet["profiles"][vessel["name"]], enemy)
+	var model: Node3D = MODELS.submarine(fleet["profiles"][vessel["name"]], enemy, vessel["name"])
 	model.rotation.y = -PI / 2.0
 	world.add_child(model)
 	var camera := Camera3D.new()
-	camera.position = Vector3(0, 2.5, 18)
+	camera.position = Vector3(0, 4.5, 18)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 6.5
 	world.add_child(camera)
 	camera.look_at(Vector3.ZERO, Vector3.UP)
 	camera.current = true
 	var turn := model.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
-	turn.tween_property(model, "rotation:y", -PI / 2.0 + 0.35, 4.0)
-	turn.tween_property(model, "rotation:y", -PI / 2.0 - 0.35, 8.0)
-	turn.tween_property(model, "rotation:y", -PI / 2.0, 4.0)
-	layout.add_child(_label("Stylized class-inspired model; not a scale reconstruction.", 18))
+	turn.tween_property(model, "rotation:y", -PI / 2.0 + TAU, 24.0)
+	layout.add_child(_label("Class-proportioned reconstruction; equipment and refits are representative, not blueprint-exact.", 18))
 
 func show_settings() -> void:
 	var layout := _panel()
@@ -325,6 +323,8 @@ func start_patrol() -> void:
 	var first_stage: Dictionary = fleet["campaigns"][0]["fleet"][0]
 	patrol.player_profile = fleet["profiles"][first_stage["player"]["name"]]
 	patrol.enemy_profile = fleet["profiles"][first_stage["enemy"]["name"]]
+	patrol.player_class = first_stage["player"]["name"]
+	patrol.enemy_class = first_stage["enemy"]["name"]
 	patrol.finished.connect(_patrol_finished)
 	patrol.feedback.connect(_feedback)
 	_replace_screen(patrol)

@@ -80,19 +80,43 @@ func _run() -> void:
 			check(main.screen.get_global_rect().encloses(tabs[campaign_index + 2].get_global_rect()), "era tab is visible")
 			await _click_button(tabs[campaign_index + 2])
 	var models = load("res://scripts/models.gd")
+	var explosion_image: Image = load("res://art/explosion.svg").get_image()
+	if explosion_image.is_compressed():
+		explosion_image.decompress()
+	for frame in range(8):
+		var visible_pixels := 0
+		for x in range(frame * 256, (frame + 1) * 256, 8):
+			for y in range(0, 256, 8):
+				if explosion_image.get_pixel(x, y).a > 0.02:
+					visible_pixels += 1
+		check(visible_pixels > 20, "explosion sprite frame contains visible artwork")
 	for campaign in main.fleet["campaigns"]:
 		for stage in campaign["fleet"]:
 			for role in ["player", "enemy", "boss"]:
 				if stage.has(role):
 					var name: String = stage[role]["name"]
-					var boat: Node3D = models.submarine(main.fleet["profiles"][name], role != "player")
-					check(boat.get_child_count() >= 5, "3D model builds for " + name)
+					var boat: Node3D = models.submarine(main.fleet["profiles"][name], role != "player", name)
+					check(boat.get_child_count() >= 5 and boat.get_child_count() <= 18, "detailed model has bounded draw calls for " + name)
+					var vertices := 0
+					for piece: MeshInstance3D in boat.get_children():
+						vertices += piece.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size()
+					check(vertices > 4000, "model contains detailed geometry for " + name)
+					check(boat.get_child(0).mesh is ArrayMesh, "hull is a class-shaped mesh for " + name)
+					var hull_arrays: Array = boat.get_child(1).mesh.surface_get_arrays(0)
+					var vertex: Vector3 = hull_arrays[Mesh.ARRAY_VERTEX][0]
+					var normal: Vector3 = hull_arrays[Mesh.ARRAY_NORMAL][0]
+					check(Vector3(vertex.x, vertex.y, 0).dot(normal) > 0, "hull normals face outward for " + name)
 					boat.free()
-	var sargo: Node3D = models.submarine(main.fleet["profiles"]["SARGO CLASS"])
-	var tench: Node3D = models.submarine(main.fleet["profiles"]["TENCH CLASS"])
-	check(sargo.get_child(1).mesh.size != tench.get_child(1).mesh.size, "WWII class silhouettes vary")
+	var sargo: Node3D = models.submarine(main.fleet["profiles"]["SARGO CLASS"], false, "SARGO CLASS")
+	var tench: Node3D = models.submarine(main.fleet["profiles"]["TENCH CLASS"], false, "TENCH CLASS")
+	check(sargo.get_child(4).mesh.get_aabb() != tench.get_child(4).mesh.get_aabb(), "WWII fittings vary")
 	sargo.free()
 	tench.free()
+	var old_boat: Node3D = models.submarine(main.fleet["profiles"]["TYPE VIIB"], true, "TYPE VIIB")
+	var future_boat: Node3D = models.submarine(main.fleet["profiles"]["SSN 989 ABYSSAL"], false, "SSN 989 ABYSSAL")
+	check(old_boat.get_child(1).mesh.get_aabb().size.x * 1.5 < future_boat.get_child(1).mesh.get_aabb().size.x, "future hull has a visibly wider silhouette than a U-boat")
+	old_boat.free()
+	future_boat.free()
 	main.show_menu()
 	await process_frame
 	main.screen.find_children("*", "Button", false, false)[2].pressed.emit()
@@ -162,13 +186,21 @@ func _run() -> void:
 	check(patrol.torpedoes.size() == 1 and patrol.torpedoes[0]["target"] == enemy, "fire targets an enemy to the right")
 	patrol._update_torpedoes(0.1)
 	check(patrol.enemies.is_empty() and patrol.score == 100, "torpedo sinks an enemy and scores")
-	check(patrol.explosions.size() == 1 and patrol.explosions[0]["node"].get_child_count() == 3, "sinking an enemy creates a visible explosion")
+	check(patrol.explosions.size() == 1 and patrol.explosions[0]["node"].get_child(0) is Sprite3D, "sinking an enemy creates a sprite explosion")
+	check(patrol.debris.size() > 4, "sinking a boat breaks its hull and fittings into actual mesh debris")
+	var debris_start: Vector3 = patrol.debris[0]["node"].position
 	patrol.toggle_pause()
 	patrol._process(0.4)
 	check(patrol.explosions[0]["elapsed"] == 0.0, "explosion animation pauses")
 	patrol.toggle_pause()
+	patrol._update_explosions(0.3)
+	check(patrol.explosions[0]["node"].get_child(0).frame > 0, "explosion sprite advances animation frames")
+	patrol._update_debris(0.3)
+	check(patrol.debris[0]["node"].position != debris_start, "wreckage drifts and tumbles after destruction")
 	patrol._update_explosions(0.9)
 	check(patrol.explosions.is_empty(), "explosion is removed after fading")
+	patrol._update_debris(5.0)
+	check(patrol.debris.is_empty(), "debris cleans up after its lifetime")
 	patrol._spawn_enemy()
 	enemy = patrol.enemies[0]["node"]
 	enemy.position = patrol.player.position + Vector3(12, 0, 0)
@@ -254,6 +286,7 @@ func _run() -> void:
 		check(patrol.charges.size() <= patrol.CHARGE_LIMIT, "depth charge count remains bounded")
 		check(patrol.enemy_torpedoes.size() <= patrol.ENEMY_TORPEDO_LIMIT, "enemy torpedo count remains bounded")
 		check(patrol.explosions.size() <= patrol.EXPLOSION_LIMIT, "explosion count remains bounded")
+		check(patrol.debris.size() <= patrol.DEBRIS_LIMIT, "wreckage count remains bounded")
 		if patrol.ended:
 			break
 		if tick % 60 == 0:
