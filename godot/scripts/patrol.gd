@@ -9,6 +9,8 @@ const DURATION := 55.0
 const ENEMY_LIMIT := 10
 const TORPEDO_LIMIT := 16
 const CHARGE_LIMIT := 12
+const ENEMY_TORPEDO_LIMIT := 10
+const EXPLOSION_LIMIT := 8
 const ENEMY_SPAWN_X := 23.0
 const CONVOY_LINE_X := -23.0
 const SCENERY_SPAN := 52.0
@@ -24,6 +26,8 @@ var pause_button: Button
 var enemies: Array[Dictionary] = []
 var torpedoes: Array[Dictionary] = []
 var charges: Array[Node3D] = []
+var enemy_torpedoes: Array[Dictionary] = []
+var explosions: Array[Dictionary] = []
 var seabed: Array[Node3D] = []
 var elapsed := 0.0
 var hull := 100
@@ -185,7 +189,9 @@ func _process(delta: float) -> void:
 		charge_timer = 7.0
 	_update_enemies(delta)
 	_update_torpedoes(delta)
+	_update_enemy_torpedoes(delta)
 	_update_charges(delta)
+	_update_explosions(delta)
 	if hull <= 0:
 		_finish(false, "Your submarine was lost.")
 	elif convoy <= 0:
@@ -230,7 +236,15 @@ func _spawn_enemy() -> void:
 	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	marker.no_depth_test = true
 	enemy.add_child(marker)
-	enemies.append({"node": enemy, "marker": marker})
+	enemies.append({"node": enemy, "marker": marker, "fire_timer": rng.randf_range(3.0, 5.0)})
+
+func _fire_enemy_torpedo(enemy: Node3D) -> void:
+	var projectile: Node3D = MODELS.torpedo(true)
+	projectile.position = enemy.position + Vector3(-4.3, 0, 0)
+	var direction := projectile.position.direction_to(player.position)
+	add_child(projectile)
+	projectile.look_at(projectile.position + direction, Vector3.BACK)
+	enemy_torpedoes.append({"node": projectile, "direction": direction, "life": 6.0})
 
 func _spawn_charge() -> void:
 	var charge: Node3D = MODELS.charge()
@@ -279,6 +293,10 @@ func _update_enemies(delta: float) -> void:
 		var marker: Label3D = enemy["marker"]
 		marker.visible = sonar_timer > 0
 		node.position.x -= 3.5 * delta
+		enemy["fire_timer"] -= delta
+		if enemy["fire_timer"] <= 0.0 and node.position.x < 19.0 and node.position.x > player.position.x + 6.0 and enemy_torpedoes.size() < ENEMY_TORPEDO_LIMIT:
+			_fire_enemy_torpedo(node)
+			enemy["fire_timer"] = rng.randf_range(6.0, 8.0)
 		if node.position.distance_to(player.position) < 2.5:
 			_remove_enemy(index)
 			_damage_player(25)
@@ -307,6 +325,7 @@ func _update_torpedoes(delta: float) -> void:
 				hit = enemy_index
 				break
 		if hit >= 0:
+			_spawn_explosion(enemies[hit]["node"].position)
 			_remove_enemy(hit)
 			kills += 1
 			score += 100
@@ -314,6 +333,46 @@ func _update_torpedoes(delta: float) -> void:
 		if hit >= 0 or shot["life"] <= 0:
 			node.queue_free()
 			torpedoes.remove_at(index)
+
+func _update_enemy_torpedoes(delta: float) -> void:
+	for index in range(enemy_torpedoes.size() - 1, -1, -1):
+		var shot: Dictionary = enemy_torpedoes[index]
+		var node: Node3D = shot["node"]
+		var previous := node.position
+		node.position += shot["direction"] * 9.0 * delta
+		shot["life"] -= delta
+		var segment := node.position - previous
+		var fraction := clampf((player.position - previous).dot(segment) / segment.length_squared(), 0.0, 1.0) if segment.length_squared() > 0 else 0.0
+		if (previous + segment * fraction).distance_to(player.position) < 1.5:
+			_damage_player(15)
+			node.queue_free()
+			enemy_torpedoes.remove_at(index)
+		elif shot["life"] <= 0 or node.position.x < -25 or absf(node.position.y) > 12:
+			node.queue_free()
+			enemy_torpedoes.remove_at(index)
+
+func _spawn_explosion(at: Vector3) -> void:
+	if explosions.size() >= EXPLOSION_LIMIT:
+		explosions[0]["node"].queue_free()
+		explosions.pop_front()
+	var blast: Node3D = MODELS.explosion()
+	blast.position = at
+	add_child(blast)
+	explosions.append({"node": blast, "elapsed": 0.0})
+
+func _update_explosions(delta: float) -> void:
+	for index in range(explosions.size() - 1, -1, -1):
+		var effect: Dictionary = explosions[index]
+		effect["elapsed"] += delta
+		var progress := clampf(float(effect["elapsed"]) / 0.8, 0.0, 1.0)
+		var blast: Node3D = effect["node"]
+		blast.scale = Vector3.ONE * (0.5 + progress * 2.0)
+		for mesh: MeshInstance3D in blast.get_children():
+			var glow := mesh.material_override as StandardMaterial3D
+			glow.albedo_color.a = (1.0 - progress) * (0.95 - mesh.get_index() * 0.25)
+		if progress >= 1.0:
+			blast.queue_free()
+			explosions.remove_at(index)
 
 func _update_charges(delta: float) -> void:
 	for index in range(charges.size() - 1, -1, -1):

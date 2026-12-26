@@ -48,6 +48,21 @@ func _run() -> void:
 		check(false, "archive button opens archive on pointer click")
 		quit(1)
 		return
+	var scroll_probe: ScrollContainer = main.screen.find_children("*", "ScrollContainer", true, false)[0]
+	check(scroll_probe.size.y > 200 and main.screen.get_global_rect().encloses(scroll_probe.get_global_rect()), "archive list is visible within the screen")
+	var wheel := InputEventMouseButton.new()
+	wheel.position = Vector2(1100, 620)
+	wheel.global_position = wheel.position
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	root.push_input(wheel, true)
+	wheel = wheel.duplicate()
+	wheel.pressed = false
+	root.push_input(wheel, true)
+	await process_frame
+	check(scroll_probe.scroll_vertical > 0, "archive list responds to scroll input")
+	scroll_probe.scroll_vertical = 0
+	await process_frame
 	for campaign_index in range(4):
 		var list := _find_archive(main.screen)
 		check(list.size() == 4, "archive displays four stages in each era")
@@ -55,16 +70,15 @@ func _run() -> void:
 		var model_buttons: Array[Node] = main.screen.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text == "VIEW 3D MODEL")
 		check(not model_buttons.is_empty(), "each campaign offers 3D vessel previews")
 		if not model_buttons.is_empty():
-			model_buttons[0].pressed.emit()
-			await process_frame
+			check(main.screen.get_global_rect().encloses(model_buttons[0].get_global_rect()), "first model button is visible")
+			await _click_button(model_buttons[0])
 			check(main.screen.find_children("*", "SubViewport", true, false).size() == 1, "vessel preview opens a 3D viewport")
 			check(main.screen.find_children("*", "MeshInstance3D", true, false).size() >= 5, "vessel preview contains a constructed 3D model")
-			main.screen.find_children("*", "Button", true, false)[0].pressed.emit()
-			await process_frame
+			await _click_button(main.screen.find_children("*", "Button", true, false)[0])
 		if campaign_index < 3:
 			var tabs: Array[Node] = main.screen.find_children("*", "Button", true, false)
-			tabs[campaign_index + 2].pressed.emit()
-			await process_frame
+			check(main.screen.get_global_rect().encloses(tabs[campaign_index + 2].get_global_rect()), "era tab is visible")
+			await _click_button(tabs[campaign_index + 2])
 	var models = load("res://scripts/models.gd")
 	for campaign in main.fleet["campaigns"]:
 		for stage in campaign["fleet"]:
@@ -148,6 +162,38 @@ func _run() -> void:
 	check(patrol.torpedoes.size() == 1 and patrol.torpedoes[0]["target"] == enemy, "fire targets an enemy to the right")
 	patrol._update_torpedoes(0.1)
 	check(patrol.enemies.is_empty() and patrol.score == 100, "torpedo sinks an enemy and scores")
+	check(patrol.explosions.size() == 1 and patrol.explosions[0]["node"].get_child_count() == 3, "sinking an enemy creates a visible explosion")
+	patrol.toggle_pause()
+	patrol._process(0.4)
+	check(patrol.explosions[0]["elapsed"] == 0.0, "explosion animation pauses")
+	patrol.toggle_pause()
+	patrol._update_explosions(0.9)
+	check(patrol.explosions.is_empty(), "explosion is removed after fading")
+	patrol._spawn_enemy()
+	enemy = patrol.enemies[0]["node"]
+	enemy.position = patrol.player.position + Vector3(12, 0, 0)
+	patrol.enemies[0]["fire_timer"] = 0.0
+	patrol._update_enemies(0.0)
+	check(patrol.enemy_torpedoes.size() == 1, "an in-range U-boat fires a torpedo")
+	if not patrol.enemy_torpedoes.is_empty():
+		check(patrol.enemy_torpedoes[0]["direction"].x < 0, "enemy torpedo travels towards the player")
+		var before_pause: Vector3 = patrol.enemy_torpedoes[0]["node"].position
+		patrol.toggle_pause()
+		patrol._process(0.5)
+		check(patrol.enemy_torpedoes[0]["node"].position == before_pause, "enemy torpedoes pause with the patrol")
+		patrol.toggle_pause()
+		patrol.player.position.y += 4.0
+		patrol._update_enemy_torpedoes(1.0)
+		check(patrol.hull == 100 and not patrol.enemy_torpedoes.is_empty(), "moving out of a torpedo's path avoids damage")
+		patrol._update_enemy_torpedoes(6.0)
+		check(patrol.enemy_torpedoes.is_empty(), "missed enemy torpedoes expire")
+		patrol.player.position.y -= 4.0
+		patrol._fire_enemy_torpedo(enemy)
+		patrol._update_enemy_torpedoes(1.0)
+		check(patrol.enemy_torpedoes.is_empty() and patrol.hull == 85, "enemy torpedo hits once and damages hull")
+	patrol._remove_enemy(0)
+	patrol.hull = 100
+	patrol.invulnerable = 0
 	patrol._spawn_enemy()
 	enemy = patrol.enemies[0]["node"]
 	enemy.position = Vector3(patrol.CONVOY_LINE_X - 1, 4, 0)
@@ -206,6 +252,8 @@ func _run() -> void:
 		check(patrol.enemies.size() <= patrol.ENEMY_LIMIT, "enemy count remains bounded")
 		check(patrol.torpedoes.size() <= patrol.TORPEDO_LIMIT, "torpedo count remains bounded")
 		check(patrol.charges.size() <= patrol.CHARGE_LIMIT, "depth charge count remains bounded")
+		check(patrol.enemy_torpedoes.size() <= patrol.ENEMY_TORPEDO_LIMIT, "enemy torpedo count remains bounded")
+		check(patrol.explosions.size() <= patrol.EXPLOSION_LIMIT, "explosion count remains bounded")
 		if patrol.ended:
 			break
 		if tick % 60 == 0:
@@ -234,3 +282,24 @@ func _find_archive(node: Node) -> Array:
 	for child in node.get_children():
 		results.append_array(_find_archive(child))
 	return results
+
+func _click_button(button: Button) -> void:
+	var position := button.get_global_rect().get_center()
+	var motion := InputEventMouseMotion.new()
+	motion.position = position
+	motion.global_position = position
+	root.push_input(motion, true)
+	await process_frame
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = position
+	click.global_position = position
+	click.pressed = true
+	click.button_mask = MOUSE_BUTTON_MASK_LEFT
+	root.push_input(click, true)
+	await process_frame
+	click = click.duplicate()
+	click.pressed = false
+	click.button_mask = 0
+	root.push_input(click, true)
+	await process_frame

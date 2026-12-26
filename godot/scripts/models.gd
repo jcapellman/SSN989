@@ -86,14 +86,33 @@ static func submarine(profile: Dictionary, enemy: bool = false) -> Node3D:
 		box(boat, Vector3(2.8, 0.12, 0.8), Vector3(0, 0, 1.9), dark)
 	return boat
 
-static func torpedo() -> Node3D:
+static func torpedo(hostile: bool = false) -> Node3D:
 	var node := Node3D.new()
 	var mesh := CapsuleMesh.new()
-	mesh.radius = 0.16
+	mesh.radius = 0.25 if hostile else 0.16
 	mesh.height = 1.5
 	mesh.radial_segments = 8
 	mesh.rings = 4
-	part(node, mesh, Vector3.ZERO, Color("#cfdfc8"), Vector3(PI / 2.0, 0, 0))
+	var body := part(node, mesh, Vector3.ZERO, Color("#ffb05a") if hostile else Color("#cfdfc8"), Vector3(PI / 2.0, 0, 0))
+	if hostile:
+		var glow := body.material_override as StandardMaterial3D
+		glow.emission_enabled = true
+		glow.emission = Color("#ff772d")
+	return node
+
+static func explosion() -> Node3D:
+	var node := Node3D.new()
+	for color in [Color("#fff6b8"), Color("#ff9b35"), Color("#d34f29")]:
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.65
+		mesh.height = 1.3
+		mesh.radial_segments = 12
+		mesh.rings = 6
+		var blast := part(node, mesh, Vector3.ZERO, color)
+		var glow := blast.material_override as StandardMaterial3D
+		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		blast.scale = Vector3.ONE * (1.0 + 0.45 * node.get_child_count())
 	return node
 
 static func charge() -> Node3D:

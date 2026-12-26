@@ -94,6 +94,15 @@ func _show_error(message: String) -> void:
 	var layout := _panel()
 	layout.add_child(_label(message, 25))
 
+func _header(title: String, back_text: String, callback: Callable) -> HBoxContainer:
+	var header := HBoxContainer.new()
+	var heading := _label(title, 32)
+	heading.autowrap_mode = TextServer.AUTOWRAP_OFF
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(heading)
+	header.add_child(_button(back_text, callback))
+	return header
+
 func _menu_text(text: String, at: Vector2, font_size: int, color: Color) -> Label:
 	var label := _label(text, font_size)
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -165,11 +174,7 @@ func show_menu() -> void:
 
 func show_archive(campaign_index: int = 0) -> void:
 	var layout := _panel()
-	var header := HBoxContainer.new()
-	header.add_child(_label("FLEET ARCHIVE", 32))
-	header.add_spacer(false)
-	header.add_child(_button("BACK", show_menu))
-	layout.add_child(header)
+	layout.add_child(_header("FLEET ARCHIVE", "BACK", show_menu))
 	layout.add_child(_label("Browse both fleets by era. Missions and matchups are alternate history; future vessels are fictional.", 17))
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
@@ -213,11 +218,7 @@ func show_archive(campaign_index: int = 0) -> void:
 
 func show_vessel(campaign_index: int, vessel: Dictionary, enemy: bool) -> void:
 	var layout := _panel()
-	var header := HBoxContainer.new()
-	header.add_child(_label(vessel["name"], 32))
-	header.add_spacer(false)
-	header.add_child(_button("BACK TO ARCHIVE", show_archive.bind(campaign_index)))
-	layout.add_child(header)
+	layout.add_child(_header(vessel["name"], "BACK TO ARCHIVE", show_archive.bind(campaign_index)))
 	layout.add_child(_label(vessel["detail"], 20))
 	var container := SubViewportContainer.new()
 	container.stretch = true
@@ -262,11 +263,7 @@ func show_vessel(campaign_index: int, vessel: Dictionary, enemy: bool) -> void:
 
 func show_settings() -> void:
 	var layout := _panel()
-	var header := HBoxContainer.new()
-	header.add_child(_label("SETTINGS", 32))
-	header.add_spacer(false)
-	header.add_child(_button("BACK", show_menu))
-	layout.add_child(header)
+	layout.add_child(_header("SETTINGS", "BACK", show_menu))
 	layout.add_child(_label("Audio and feedback", 24))
 	_add_volume_control(layout, "MUSIC", music_level, _set_music_level)
 	_add_volume_control(layout, "SOUND EFFECTS", effects_level, _set_effects_level)

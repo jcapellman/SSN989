@@ -21,6 +21,7 @@ U-boats approaching from the right. On a touchscreen,
 drag on the left to steer and hold FIRE on the right; use the onscreen sonar,
 silent-running, and pause buttons. Torpedoes auto-track the nearest U-boat ahead.
 Stop enemy boats before three pass the convoy and survive 55 seconds.
+U-boats launch orange torpedoes toward your position; steer away from their path.
 Sonar labels enemies for seven seconds; silent running halves your speed and
 prevents new depth charges for six seconds.
 
