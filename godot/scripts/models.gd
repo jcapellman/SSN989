@@ -2,6 +2,8 @@ extends RefCounted
 
 const SHAPES = preload("res://scripts/fleet_shapes.gd")
 const HULL_SHADER = preload("res://art/hull_weathering.gdshader")
+const FITTING_SHADER = preload("res://art/fitting_detail.gdshader")
+const STEEL_DETAIL = preload("res://art/steel_detail.svg")
 const MOTION = preload("res://scripts/submarine_motion.gd")
 static var model_cache: Dictionary = {}
 
@@ -57,6 +59,7 @@ static func submarine(profile: Dictionary, enemy: bool, vessel_name: String) -> 
 		paint.shader = HULL_SHADER
 		paint.set_shader_parameter("paint", steel)
 		paint.set_shader_parameter("weathering", 0.5 if historical else 0.08)
+		paint.set_shader_parameter("steel_detail", STEEL_DETAIL)
 		piece.material_override = paint
 	var sail_length := float(configuration[3]) * (1.8 if historical else 1.65)
 	var sail_height := float(configuration[4]) * (0.8 if historical else 0.92)
@@ -133,6 +136,16 @@ static func submarine(profile: Dictionary, enemy: bool, vessel_name: String) -> 
 	if future:
 		_future_modules(boat, radius, family == "abyssal", enemy)
 	_batch_fittings(boat)
+	for piece: MeshInstance3D in boat.find_children("*", "MeshInstance3D", true, false):
+		if piece.name.begins_with("HullSection"):
+			continue
+		var original := piece.material_override as StandardMaterial3D
+		var finish := ShaderMaterial.new()
+		finish.shader = FITTING_SHADER
+		finish.set_shader_parameter("paint", original.albedo_color)
+		finish.set_shader_parameter("glow", original.emission if original.emission_enabled else Color.BLACK)
+		finish.set_shader_parameter("steel_detail", STEEL_DETAIL)
+		piece.material_override = finish
 	for child in boat.find_children("*", "", true, false):
 		child.owner = boat
 	var scene := PackedScene.new()
