@@ -9,22 +9,29 @@ The separate [`godot/`](godot/) project is a Godot 4.4.1 3D vertical slice.
 Open `godot/project.godot` in Godot and run the project, or run
 `godot --path godot` after importing the project. The illustrated menu shows
 the active mission and your native service record. It links to the full fleet archive and
-the first WWII escort mission only. The submarine models are primitive
-prototypes, not finished historical artwork. Other archive entries are
+the first WWII escort mission only. Its class-specific 3D submarine models are
+stylized prototypes, not scale historical reconstructions. Other archive entries are
 informational and are not playable in the native prototype.
 
 The native Android game supports both landscape orientations, not portrait.
 On desktop, use WASD or the arrow keys to steer and change depth, Space to
-fire, Q for sonar, F for silent running, and P to pause. On a touchscreen,
+fire, Q for sonar, F for silent running, and P to pause. The 3D patrol uses
+a side-scrolling view: steer horizontally or change depth, and intercept
+U-boats approaching from the right. On a touchscreen,
 drag on the left to steer and hold FIRE on the right; use the onscreen sonar,
 silent-running, and pause buttons. Torpedoes auto-track the nearest U-boat ahead.
 Stop enemy boats before three pass the convoy and survive 55 seconds.
+U-boats launch orange torpedoes toward your position; steer away from their path.
 Sonar labels enemies for seven seconds; silent running halves your speed and
 prevents new depth charges for six seconds.
 
-Native best scores and escort victories are stored separately from browser
-progress; there is no automatic save migration. The native prototype does not
-yet include browser campaign progression, medals, or audio.
+Native best scores, escort victories, and settings are stored separately from
+browser progress; there is no automatic save migration. The fleet archive is
+organized by era and lists player and enemy vessels with historical sources and
+3D model previews.
+Settings control synthesized music, sound effects, and optional Android haptic
+feedback. The native prototype does not yet include browser campaign progression
+or medals.
 
 For Android, install Godot 4.4.1 export templates, OpenJDK 17, and the Android
 SDK as described in the [Godot Android export guide](https://docs.godotengine.org/en/4.4/tutorials/export/exporting_for_android.html).
@@ -61,8 +68,9 @@ godot --headless --path godot --import
 godot --headless --path godot --script res://tests/smoke.gd
 ```
 
-The native archive uses campaign data generated from `core.js`; after changing
-that data, run `node godot/tools/export_fleet.mjs` and commit the updated JSON.
+The native archive uses campaign data from `core.js` and vessel profiles from
+`vessels.js`; after changing either, run `node godot/tools/export_fleet.mjs`
+and commit the updated JSON.
 
 ## Play
 

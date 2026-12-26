@@ -1,6 +1,7 @@
 extends Node3D
 
 signal finished(success: bool, score: int, reason: String)
+signal feedback(kind: String)
 
 const MODELS = preload("res://scripts/models.gd")
 const TOUCH = preload("res://scripts/touch_controls.gd")
@@ -8,6 +9,11 @@ const DURATION := 55.0
 const ENEMY_LIMIT := 10
 const TORPEDO_LIMIT := 16
 const CHARGE_LIMIT := 12
+const ENEMY_TORPEDO_LIMIT := 10
+const EXPLOSION_LIMIT := 8
+const ENEMY_SPAWN_X := 23.0
+const CONVOY_LINE_X := -23.0
+const SCENERY_SPAN := 52.0
 
 var player: Node3D
 var camera: Camera3D
@@ -20,13 +26,16 @@ var pause_button: Button
 var enemies: Array[Dictionary] = []
 var torpedoes: Array[Dictionary] = []
 var charges: Array[Node3D] = []
+var enemy_torpedoes: Array[Dictionary] = []
+var explosions: Array[Dictionary] = []
+var seabed: Array[Node3D] = []
 var elapsed := 0.0
 var hull := 100
 var convoy := 3
 var score := 0
 var kills := 0
-var enemy_timer := 1.5
-var charge_timer := 4.0
+var enemy_timer := 3.0
+var charge_timer := 7.0
 var fire_timer := 0.0
 var sonar_timer := 0.0
 var sonar_cooldown := 0.0
@@ -36,6 +45,8 @@ var invulnerable := 0.0
 var ended := false
 var paused := false
 var rng := RandomNumberGenerator.new()
+var player_profile: Dictionary
+var enemy_profile: Dictionary
 
 func _ready() -> void:
 	rng.randomize()
@@ -60,31 +71,34 @@ func _create_world() -> void:
 	sun.light_energy = 0.8
 	sun.shadow_enabled = false
 	add_child(sun)
-	var floor_mesh := PlaneMesh.new()
-	floor_mesh.size = Vector2(220, 240)
-	MODELS.part(self, floor_mesh, Vector3(0, -11, -40), Color("#263d3d"))
+	MODELS.box(self, Vector3(60, 2, 8), Vector3(0, -12, -3), Color("#263d3d"))
+	MODELS.box(self, Vector3(60, 0.2, 8), Vector3(0, 9.5, -4), Color("#629c9e"))
 	var convoy_ship := Node3D.new()
-	convoy_ship.position = Vector3(0, 9.5, -12)
+	convoy_ship.position = Vector3(-12, 8.6, -4)
+	convoy_ship.rotation.y = -PI / 2.0
 	add_child(convoy_ship)
 	MODELS.box(convoy_ship, Vector3(4.0, 1.1, 13.0), Vector3.ZERO, Color("#657571"))
 	MODELS.box(convoy_ship, Vector3(2.5, 1.6, 3.2), Vector3(0, 1.3, 1), Color("#8d9991"))
 	MODELS.box(convoy_ship, Vector3(0.25, 2.0, 0.25), Vector3(0, 2.9, 1), Color("#8d9991"))
-	for i in range(20):
+	for i in range(14):
 		var rock := SphereMesh.new()
 		rock.radius = 1.0 + float(i % 4) * 0.6
 		rock.height = rock.radius * 1.1
 		rock.radial_segments = 8
 		rock.rings = 4
-		var x := float((i * 37) % 70 - 35)
-		var z := float((i * 53) % 170 - 110)
-		MODELS.part(self, rock, Vector3(x, -10.8, z), Color("#354c49"))
-	player = MODELS.submarine()
+		var x := -26.0 + float(i) * SCENERY_SPAN / 14.0
+		var z := -3.0 - float(i % 3)
+		seabed.append(MODELS.part(self, rock, Vector3(x, -10.8, z), Color("#354c49")))
+	player = MODELS.submarine(player_profile)
+	player.position = Vector3(-10, 0, 0)
+	player.rotation.y = -PI / 2.0
 	add_child(player)
 	camera = Camera3D.new()
-	camera.position = Vector3(0, 9.0, 23)
+	camera.position = Vector3(0, 0, 45)
 	add_child(camera)
-	camera.look_at(Vector3(0, 0, -15), Vector3.UP)
-	camera.fov = 62
+	camera.look_at(Vector3.ZERO, Vector3.UP)
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 24
 	camera.far = 180
 	camera.current = true
 
@@ -112,7 +126,7 @@ func _create_hud() -> void:
 	layout.add_child(hud)
 	status = Label.new()
 	status.add_theme_font_size_override("font_size", 17)
-	status.text = "SARGO CLASS  •  Torpedoes auto-track nearest U-boat"
+	status.text = "SARGO CLASS  •  Enemies approach from the right"
 	layout.add_child(status)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -157,23 +171,27 @@ func _process(delta: float) -> void:
 		direction = touch.steering
 	direction = direction.limit_length(1.0)
 	var speed := 7.0 * (0.5 if silent_timer > 0 else 1.0)
-	player.position.x = clampf(player.position.x + direction.x * speed * delta, -10.0, 10.0)
+	player.position.x = clampf(player.position.x + direction.x * speed * delta, -16.0, 8.0)
 	player.position.y = clampf(player.position.y - direction.y * speed * delta, -7.0, 6.0)
-	camera.position.x = lerpf(camera.position.x, player.position.x * 0.25, minf(delta * 2.0, 1.0))
-	camera.position.y = lerpf(camera.position.y, 9.0 + player.position.y * 0.25, minf(delta * 2.0, 1.0))
+	for rock in seabed:
+		rock.position.x -= 2.0 * delta
+		if rock.position.x < -SCENERY_SPAN / 2.0:
+			rock.position.x = wrapf(rock.position.x, -SCENERY_SPAN / 2.0, SCENERY_SPAN / 2.0)
 	if (Input.is_key_pressed(KEY_SPACE) or touch.firing) and fire_timer <= 0.0:
 		fire()
 	if enemy_timer <= 0.0:
 		if enemies.size() < ENEMY_LIMIT:
 			_spawn_enemy()
-		enemy_timer = 3.0
+		enemy_timer = 4.0
 	if charge_timer <= 0.0:
 		if silent_timer <= 0.0 and charges.size() < CHARGE_LIMIT:
 			_spawn_charge()
-		charge_timer = 4.5
+		charge_timer = 7.0
 	_update_enemies(delta)
 	_update_torpedoes(delta)
+	_update_enemy_torpedoes(delta)
 	_update_charges(delta)
+	_update_explosions(delta)
 	if hull <= 0:
 		_finish(false, "Your submarine was lost.")
 	elif convoy <= 0:
@@ -203,12 +221,12 @@ func toggle_pause() -> void:
 	paused = not paused
 	touch.reset_controls()
 	pause_button.text = "RESUME" if paused else "PAUSE"
-	status.text = "PATROL PAUSED" if paused else "SARGO CLASS  •  Torpedoes auto-track nearest U-boat"
+	status.text = "PATROL PAUSED" if paused else "SARGO CLASS  •  Enemies approach from the right"
 
 func _spawn_enemy() -> void:
-	var enemy: Node3D = MODELS.submarine(true)
-	enemy.position = Vector3(rng.randf_range(-8, 8), rng.randf_range(-5, 4), -65)
-	enemy.rotation.y = PI
+	var enemy: Node3D = MODELS.submarine(enemy_profile, true)
+	enemy.position = Vector3(ENEMY_SPAWN_X, rng.randf_range(-5, 4), 0)
+	enemy.rotation.y = PI / 2.0
 	add_child(enemy)
 	var marker := Label3D.new()
 	marker.text = "TYPE VIIB"
@@ -218,11 +236,19 @@ func _spawn_enemy() -> void:
 	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	marker.no_depth_test = true
 	enemy.add_child(marker)
-	enemies.append({"node": enemy, "marker": marker})
+	enemies.append({"node": enemy, "marker": marker, "fire_timer": rng.randf_range(3.0, 5.0)})
+
+func _fire_enemy_torpedo(enemy: Node3D) -> void:
+	var projectile: Node3D = MODELS.torpedo(true)
+	projectile.position = enemy.position + Vector3(-4.3, 0, 0)
+	var direction := projectile.position.direction_to(player.position)
+	add_child(projectile)
+	projectile.look_at(projectile.position + direction, Vector3.BACK)
+	enemy_torpedoes.append({"node": projectile, "direction": direction, "life": 6.0})
 
 func _spawn_charge() -> void:
 	var charge: Node3D = MODELS.charge()
-	charge.position = Vector3(player.position.x + rng.randf_range(-2.2, 2.2), 9, rng.randf_range(-0.5, 0.5))
+	charge.position = Vector3(clampf(player.position.x + rng.randf_range(-5.0, 5.0), -20.0, 20.0), 9, 0)
 	add_child(charge)
 	charges.append(charge)
 
@@ -234,20 +260,23 @@ func fire() -> void:
 	for enemy in enemies:
 		var node: Node3D = enemy["node"]
 		var distance := player.position.distance_squared_to(node.position)
-		if node.position.z < player.position.z and distance < nearest:
+		if node.position.x > player.position.x and distance < nearest:
 			target = node
 			nearest = distance
 	var projectile: Node3D = MODELS.torpedo()
-	projectile.position = player.position + Vector3(0, 0, -4.5)
+	projectile.position = player.position + Vector3(4.5, 0, 0)
+	projectile.rotation.y = -PI / 2.0
 	add_child(projectile)
 	torpedoes.append({"node": projectile, "target": target, "life": 4.0})
 	fire_timer = 0.65
+	feedback.emit("fire")
 
 func use_sonar() -> void:
 	if ended or paused or sonar_cooldown > 0:
 		return
 	sonar_timer = 7.0
 	sonar_cooldown = 9.0
+	feedback.emit("sonar")
 	_refresh_hud()
 
 func use_silent() -> void:
@@ -263,11 +292,15 @@ func _update_enemies(delta: float) -> void:
 		var node: Node3D = enemy["node"]
 		var marker: Label3D = enemy["marker"]
 		marker.visible = sonar_timer > 0
-		node.position.z += 8.0 * delta
+		node.position.x -= 3.5 * delta
+		enemy["fire_timer"] -= delta
+		if enemy["fire_timer"] <= 0.0 and node.position.x < 19.0 and node.position.x > player.position.x + 6.0 and enemy_torpedoes.size() < ENEMY_TORPEDO_LIMIT:
+			_fire_enemy_torpedo(node)
+			enemy["fire_timer"] = rng.randf_range(6.0, 8.0)
 		if node.position.distance_to(player.position) < 2.5:
 			_remove_enemy(index)
 			_damage_player(25)
-		elif node.position.z > 20:
+		elif node.position.x < CONVOY_LINE_X:
 			_remove_enemy(index)
 			convoy -= 1
 
@@ -276,30 +309,76 @@ func _update_torpedoes(delta: float) -> void:
 		var shot: Dictionary = torpedoes[index]
 		var node: Node3D = shot["node"]
 		var target = shot["target"]
-		var direction := Vector3.FORWARD
+		var direction := Vector3.RIGHT
 		if is_instance_valid(target) and not target.is_queued_for_deletion():
 			direction = node.position.direction_to(target.position)
-		node.position += direction * 38.0 * delta
+		var previous := node.position
+		node.position += direction * 22.0 * delta
+		node.look_at(node.position + direction, Vector3.BACK)
 		shot["life"] -= delta
 		var hit := -1
 		for enemy_index in range(enemies.size()):
 			var enemy: Node3D = enemies[enemy_index]["node"]
-			if node.position.distance_to(enemy.position) < 2.5:
+			var segment := node.position - previous
+			var fraction := clampf((enemy.position - previous).dot(segment) / segment.length_squared(), 0.0, 1.0) if segment.length_squared() > 0 else 0.0
+			if (previous + segment * fraction).distance_to(enemy.position) < 2.5:
 				hit = enemy_index
 				break
 		if hit >= 0:
+			_spawn_explosion(enemies[hit]["node"].position)
 			_remove_enemy(hit)
 			kills += 1
 			score += 100
+			feedback.emit("sink")
 		if hit >= 0 or shot["life"] <= 0:
 			node.queue_free()
 			torpedoes.remove_at(index)
 
+func _update_enemy_torpedoes(delta: float) -> void:
+	for index in range(enemy_torpedoes.size() - 1, -1, -1):
+		var shot: Dictionary = enemy_torpedoes[index]
+		var node: Node3D = shot["node"]
+		var previous := node.position
+		node.position += shot["direction"] * 9.0 * delta
+		shot["life"] -= delta
+		var segment := node.position - previous
+		var fraction := clampf((player.position - previous).dot(segment) / segment.length_squared(), 0.0, 1.0) if segment.length_squared() > 0 else 0.0
+		if (previous + segment * fraction).distance_to(player.position) < 1.5:
+			_damage_player(15)
+			node.queue_free()
+			enemy_torpedoes.remove_at(index)
+		elif shot["life"] <= 0 or node.position.x < -25 or absf(node.position.y) > 12:
+			node.queue_free()
+			enemy_torpedoes.remove_at(index)
+
+func _spawn_explosion(at: Vector3) -> void:
+	if explosions.size() >= EXPLOSION_LIMIT:
+		explosions[0]["node"].queue_free()
+		explosions.pop_front()
+	var blast: Node3D = MODELS.explosion()
+	blast.position = at
+	add_child(blast)
+	explosions.append({"node": blast, "elapsed": 0.0})
+
+func _update_explosions(delta: float) -> void:
+	for index in range(explosions.size() - 1, -1, -1):
+		var effect: Dictionary = explosions[index]
+		effect["elapsed"] += delta
+		var progress := clampf(float(effect["elapsed"]) / 0.8, 0.0, 1.0)
+		var blast: Node3D = effect["node"]
+		blast.scale = Vector3.ONE * (0.5 + progress * 2.0)
+		for mesh: MeshInstance3D in blast.get_children():
+			var glow := mesh.material_override as StandardMaterial3D
+			glow.albedo_color.a = (1.0 - progress) * (0.95 - mesh.get_index() * 0.25)
+		if progress >= 1.0:
+			blast.queue_free()
+			explosions.remove_at(index)
+
 func _update_charges(delta: float) -> void:
 	for index in range(charges.size() - 1, -1, -1):
 		var charge := charges[index]
-		charge.position.y -= 4.5 * delta
-		if charge.position.distance_to(player.position) < 1.8:
+		charge.position.y -= 3.5 * delta
+		if charge.position.distance_to(player.position) < 1.5:
 			_damage_player(20)
 			charge.queue_free()
 			charges.remove_at(index)
@@ -317,6 +396,7 @@ func _damage_player(amount: int) -> void:
 		return
 	hull = maxi(0, hull - amount)
 	invulnerable = 1.2
+	feedback.emit("hit")
 
 func _refresh_hud() -> void:
 	if not is_instance_valid(hud):

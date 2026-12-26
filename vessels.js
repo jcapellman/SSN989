@@ -1,4 +1,4 @@
-const profiles = {
+export const VESSEL_PROFILES = {
   'SARGO CLASS':        { family: 'fleet', sailX: 45, sailWidth: 23, sailHeight: 15, gun: 77, deck: 35, vents: 15 },
   'GATO CLASS':         { family: 'fleet', sailX: 46, sailWidth: 22, sailHeight: 13, gun: 76, deck: 34, vents: 14 },
   'BALAO CLASS':        { family: 'fleet', sailX: 47, sailWidth: 19, sailHeight: 12, gun: 77, deck: 34, vents: 12 },
@@ -33,7 +33,7 @@ const profiles = {
 };
 
 export function hasVesselArtwork(name) {
-  return Object.hasOwn(profiles, name);
+  return Object.hasOwn(VESSEL_PROFILES, name);
 }
 
 function paintVessel(ctx, profile, friendly) {
@@ -218,7 +218,7 @@ export function createVesselRenderer(createCanvas = () => document.createElement
         const sprite = canvas.getContext('2d');
         if (!sprite) throw new Error('Unable to create vessel artwork canvas');
         sprite.scale(3, 3);
-        paintVessel(sprite, profiles[name], friendly);
+        paintVessel(sprite, VESSEL_PROFILES[name], friendly);
         sprites.set(key, canvas);
       }
       ctx.save();
