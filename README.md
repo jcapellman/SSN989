@@ -33,12 +33,22 @@ has a limited supply of decoys.
 * **Arctic convoy escort:** protect the convoy until it reaches safety.
 * **Coastal mine clearance:** reveal and destroy eight mines.
 * **Deep-ocean hunt:** sink 15 hostiles, including a boss submarine.
+* **Volcanic trench salvage:** recover salvage from the thermal vents while
+  surviving the deep.
 
 Enemy patrols, surface searchlights, and boss submarines increase the
 challenge. Your best score and unlocked vessels are stored locally on the
 device; clearing browser storage will reset them. Settings provide volume,
 reduced visual effects, and optional haptic feedback. The fullscreen button
 also requests landscape orientation when supported by the device.
+
+## Campaign and refits
+
+Follow the campaign map to unlock the next mission. Successful patrols award
+credits and add a score entry to the local leaderboard. Spend credits between
+patrols on hull plating, sonar arrays, or torpedo tubes. Achievements track
+campaign milestones and combat feats. Campaign records are stored on this
+device in the browser; they do not synchronize across devices.
 
 ### Install on Android
 

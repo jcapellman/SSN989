@@ -34,6 +34,7 @@
             <option value="escort">Arctic convoy escort</option>
             <option value="minefield">Coastal mine clearance</option>
             <option value="deep">Deep-ocean hunt</option>
+            <option value="volcanic">Volcanic trench salvage</option>
           </select>
         </label>
         <label>STARTING VESSEL <select id="boat-select" aria-label="Starting vessel"></select></label>
@@ -77,6 +78,26 @@
         <div><strong>OBJECTIVE</strong> <span id="objective" aria-live="polite">Select a mission and begin your patrol.</span></div>
         <div class="tactical"><span id="tools-status">SONAR READY · DECOYS 3</span><button id="sonar" type="button">SONAR <kbd>Q</kbd></button><button id="decoy" type="button">DECOY <kbd>E</kbd></button></div>
       </div>
+      <section class="campaign-panel" aria-label="Campaign and upgrades">
+        <div class="campaign-map-panel">
+          <p class="section-label">03 <span>/</span> CAMPAIGN MAP</p>
+          <p id="campaign-story" class="campaign-story">A distress call has arrived from the North Atlantic.</p>
+          <div id="campaign-map" class="campaign-map" aria-label="Campaign mission route"></div>
+        </div>
+        <div class="upgrade-panel">
+          <p class="section-label">04 <span>/</span> REFIT &amp; RECORDS</p>
+          <div class="credits-line">COMMAND CREDITS <strong id="credits">0</strong></div>
+          <div id="upgrade-shop" class="upgrade-shop">
+            <button type="button" data-upgrade="hull">HULL PLATING <small>—</small></button>
+            <button type="button" data-upgrade="sonar">SONAR ARRAY <small>—</small></button>
+            <button type="button" data-upgrade="torpedo">TORPEDO TUBES <small>—</small></button>
+          </div>
+          <div class="records">
+            <div><strong>HIGH SCORES</strong><ol id="high-scores"><li>No patrols logged yet.</li></ol></div>
+            <div><strong>ACHIEVEMENTS</strong><div id="achievements"><span>Complete missions to earn commendations.</span></div></div>
+          </div>
+        </div>
+      </section>
     </section>
 
     <details class="settings">
