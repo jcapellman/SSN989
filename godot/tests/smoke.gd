@@ -66,6 +66,7 @@ func _run() -> void:
 	for campaign_index in range(4):
 		var list := _find_archive(main.screen)
 		check(list.size() == 4, "archive displays four stages in each era")
+		check(main.screen.find_children("*", "LinkButton", true, false).is_empty(), "native archive does not show reference links")
 		check(not main.screen.find_children("*", "ScrollContainer", true, false).is_empty(), "archive has a scrollable fleet list")
 		var model_buttons: Array[Node] = main.screen.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text == "VIEW 3D MODEL")
 		check(not model_buttons.is_empty(), "each campaign offers 3D vessel previews")
@@ -149,6 +150,7 @@ func _run() -> void:
 	var patrol = main.screen
 	patrol.set_process(false)
 	check(patrol.seabed[0].find_children("*", "MultiMeshInstance3D", true, false).size() == 2, "seabed includes instanced pebbles and seaweed")
+	check(patrol.find_children("Sunbeam*", "MeshInstance3D", false, false).size() == 5 and patrol.suspended_particles.amount == 100, "underwater atmosphere includes bounded beams and suspended particles")
 	var ground_material := patrol.seabed[0].get_child(0).material_override as ShaderMaterial
 	var water_material := patrol.get_node("WaterSurface").material_override as ShaderMaterial
 	check(ground_material.get_shader_parameter("sand_detail") != null and water_material.get_shader_parameter("water_detail") != null, "seabed and water shaders use mapped textures")
@@ -171,12 +173,33 @@ func _run() -> void:
 	patrol.touch.steering = Vector2.ZERO
 	check(patrol.seabed[0].position.x != rock_x, "seabed scrolls during patrol")
 	patrol.fire()
+	check(patrol.torpedo_ammo == 23 and patrol.fire_timer == 3.0 and "TORPEDOES 23/24" in patrol.hud.text, "firing consumes one torpedo and shows the three-second reload")
+	patrol.fire()
+	check(patrol.torpedo_ammo == 23 and patrol.torpedoes.size() == 1, "holding fire cannot bypass the reload")
 	var shot_start: Vector3 = patrol.torpedoes[0]["node"].position
 	patrol._update_torpedoes(0.1)
 	check(patrol.torpedoes[0]["node"].position.x > shot_start.x, "untargeted torpedo travels right")
 	patrol.torpedoes[0]["node"].queue_free()
 	patrol.torpedoes.clear()
+	patrol.enemy_timer = 100.0
+	patrol.charge_timer = 100.0
+	patrol._process(2.9)
+	patrol.fire()
+	check(patrol.torpedo_ammo == 23 and patrol.torpedoes.is_empty(), "torpedo remains unavailable before three seconds")
+	patrol.toggle_pause()
+	patrol._process(1.0)
+	check(patrol.fire_timer > 0.0, "torpedo reload does not advance while paused")
+	patrol.toggle_pause()
+	patrol._process(0.11)
+	patrol.fire()
+	check(patrol.torpedo_ammo == 22 and patrol.torpedoes.size() == 1, "torpedo can be launched once the reload completes")
+	patrol.torpedoes[0]["node"].queue_free()
+	patrol.torpedoes.clear()
 	patrol.fire_timer = 0.0
+	patrol.torpedo_ammo = 0
+	patrol.fire()
+	check(patrol.torpedoes.is_empty() and patrol.torpedo_ammo == 0, "empty magazine prevents firing")
+	patrol.torpedo_ammo = 23
 	var sonar_channel: int = main.audio.next_effect
 	patrol.use_sonar()
 	check(patrol.sonar_timer == 7.0 and patrol.sonar_cooldown == 9.0, "sonar starts and has cooldown")
@@ -193,7 +216,9 @@ func _run() -> void:
 	patrol.player._process(0.5)
 	check(patrol.elapsed == paused_elapsed, "paused patrol does not advance")
 	check(patrol.player.propellers[0].rotation.z == paused_propeller and patrol.player.wakes[0].speed_scale == 0, "pause freezes propulsion and bubble simulation")
+	check(patrol.suspended_particles.speed_scale == 0, "pause freezes suspended particles")
 	patrol.toggle_pause()
+	check(patrol.suspended_particles.speed_scale == 1, "resuming restarts suspended particles")
 	check(patrol.player.throttle < 1.0 and patrol.player.wakes[0].speed_scale > 0, "silent-running propulsion resumes at reduced speed")
 	patrol.charge_timer = 0.0
 	patrol._process(0.01)

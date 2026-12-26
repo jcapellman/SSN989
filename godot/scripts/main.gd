@@ -208,13 +208,6 @@ func show_archive(campaign_index: int = 0) -> void:
 			view_model.custom_minimum_size = Vector2(220, 48)
 			view_model.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			list.add_child(view_model)
-			if vessel.has("source"):
-				var link := LinkButton.new()
-				link.text = "VIEW HISTORICAL SOURCE  ↗"
-				link.uri = vessel["source"]
-				link.custom_minimum_size.y = 44
-				link.add_theme_font_size_override("font_size", 16)
-				list.add_child(link)
 
 func show_vessel(campaign_index: int, vessel: Dictionary, enemy: bool) -> void:
 	var layout := _panel()

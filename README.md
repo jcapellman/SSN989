@@ -24,6 +24,8 @@ U-boats approaching from the right. On a touchscreen,
 drag on the left to steer and hold FIRE on the right; use the onscreen sonar,
 silent-running, and pause buttons. WWII torpedoes travel straight ahead:
 match a U-boat's depth before firing.
+The patrol carries 24 torpedoes, with a three-second interval between launches;
+the HUD shows remaining ammunition and reload status.
 Stop enemy boats before three pass the convoy and survive 55 seconds.
 U-boats launch orange torpedoes toward your position; steer away from their path.
 They reload in 2.5–3.5 seconds. Ramming a submarine costs 80 hull points, even
@@ -41,6 +43,8 @@ The scrolling seabed includes layered sediment, rippled sand, rock shelves,
 instanced pebbles and kelp, and wreck fragments.
 Fleet hulls and fittings use mapped steel details; the seabed uses a mapped sand
 texture, and the water combines a mapped surface texture with animated ripples.
+Steel and sand have shader-based surface relief; moving caustic light, sunbeams,
+and suspended particles add underwater atmosphere.
 Every submarine has animated screws or pump-jet rotors and rising bubble wakes,
 in combat and in the archive. Silent running reduces player propulsion effects;
 pausing freezes propellers and bubbles with the patrol.
