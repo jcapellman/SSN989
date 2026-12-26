@@ -9,8 +9,11 @@ The separate [`godot/`](godot/) project is a Godot 4.4.1 3D vertical slice.
 Open `godot/project.godot` in Godot and run the project, or run
 `godot --path godot` after importing the project. The illustrated menu shows
 the active mission and your native service record. It links to the full fleet archive and
-the first WWII escort mission only. Its class-specific 3D submarine models are
-stylized prototypes, not scale historical reconstructions. Other archive entries are
+the first WWII escort mission only. Class-specific 3D models use approximate
+length/beam ratios, shaped hull sections, deck guns, railings, flood vents,
+masts, dive planes, missile hatches, propellers, and pump-jet shrouds.
+The archive rotates each model for inspection. Equipment reflects representative
+service-era fits, not exact blueprints or every boat's refit. Other archive entries are
 informational and are not playable in the native prototype.
 
 The native Android game supports both landscape orientations, not portrait.
@@ -22,6 +25,10 @@ drag on the left to steer and hold FIRE on the right; use the onscreen sonar,
 silent-running, and pause buttons. Torpedoes auto-track the nearest U-boat ahead.
 Stop enemy boats before three pass the convoy and survive 55 seconds.
 U-boats launch orange torpedoes toward your position; steer away from their path.
+Destroyed boats produce an animated explosion sprite and break into their actual
+hull and fitting meshes. Water drag slows the wreckage; heavy hull sections sink,
+lighter fittings drift upward, and all fragments expire. These are bounded visual
+effects, not a full fluid/rigid-body simulation, and do not affect collisions.
 Sonar labels enemies for seven seconds; silent running halves your speed and
 prevents new depth charges for six seconds.
 
@@ -29,6 +36,8 @@ Native best scores, escort victories, and settings are stored separately from
 browser progress; there is no automatic save migration. The fleet archive is
 organized by era and lists player and enemy vessels with historical sources and
 3D model previews.
+Future craft have flattened hulls, swept wings, external modules and emissive
+reactor/energy details; they are deliberately fictional, not historical designs.
 Settings control synthesized music, sound effects, and optional Android haptic
 feedback. The native prototype does not yet include browser campaign progression
 or medals.

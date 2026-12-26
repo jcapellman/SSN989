@@ -11,6 +11,7 @@ const TORPEDO_LIMIT := 16
 const CHARGE_LIMIT := 12
 const ENEMY_TORPEDO_LIMIT := 10
 const EXPLOSION_LIMIT := 8
+const DEBRIS_LIMIT := 48
 const ENEMY_SPAWN_X := 23.0
 const CONVOY_LINE_X := -23.0
 const SCENERY_SPAN := 52.0
@@ -28,6 +29,7 @@ var torpedoes: Array[Dictionary] = []
 var charges: Array[Node3D] = []
 var enemy_torpedoes: Array[Dictionary] = []
 var explosions: Array[Dictionary] = []
+var debris: Array[Dictionary] = []
 var seabed: Array[Node3D] = []
 var elapsed := 0.0
 var hull := 100
@@ -47,6 +49,8 @@ var paused := false
 var rng := RandomNumberGenerator.new()
 var player_profile: Dictionary
 var enemy_profile: Dictionary
+var player_class: String
+var enemy_class: String
 
 func _ready() -> void:
 	rng.randomize()
@@ -89,7 +93,7 @@ func _create_world() -> void:
 		var x := -26.0 + float(i) * SCENERY_SPAN / 14.0
 		var z := -3.0 - float(i % 3)
 		seabed.append(MODELS.part(self, rock, Vector3(x, -10.8, z), Color("#354c49")))
-	player = MODELS.submarine(player_profile)
+	player = MODELS.submarine(player_profile, false, player_class)
 	player.position = Vector3(-10, 0, 0)
 	player.rotation.y = -PI / 2.0
 	add_child(player)
@@ -192,6 +196,7 @@ func _process(delta: float) -> void:
 	_update_enemy_torpedoes(delta)
 	_update_charges(delta)
 	_update_explosions(delta)
+	_update_debris(delta)
 	if hull <= 0:
 		_finish(false, "Your submarine was lost.")
 	elif convoy <= 0:
@@ -224,7 +229,7 @@ func toggle_pause() -> void:
 	status.text = "PATROL PAUSED" if paused else "SARGO CLASS  •  Enemies approach from the right"
 
 func _spawn_enemy() -> void:
-	var enemy: Node3D = MODELS.submarine(enemy_profile, true)
+	var enemy: Node3D = MODELS.submarine(enemy_profile, true, enemy_class)
 	enemy.position = Vector3(ENEMY_SPAWN_X, rng.randf_range(-5, 4), 0)
 	enemy.rotation.y = PI / 2.0
 	add_child(enemy)
@@ -326,6 +331,7 @@ func _update_torpedoes(delta: float) -> void:
 				break
 		if hit >= 0:
 			_spawn_explosion(enemies[hit]["node"].position)
+			_break_vessel(enemies[hit]["node"])
 			_remove_enemy(hit)
 			kills += 1
 			score += 100
@@ -364,15 +370,64 @@ func _update_explosions(delta: float) -> void:
 	for index in range(explosions.size() - 1, -1, -1):
 		var effect: Dictionary = explosions[index]
 		effect["elapsed"] += delta
-		var progress := clampf(float(effect["elapsed"]) / 0.8, 0.0, 1.0)
+		var progress := clampf(float(effect["elapsed"]) / 1.1, 0.0, 1.0)
 		var blast: Node3D = effect["node"]
-		blast.scale = Vector3.ONE * (0.5 + progress * 2.0)
-		for mesh: MeshInstance3D in blast.get_children():
-			var glow := mesh.material_override as StandardMaterial3D
-			glow.albedo_color.a = (1.0 - progress) * (0.95 - mesh.get_index() * 0.25)
+		blast.scale = Vector3.ONE * (0.8 + progress * 0.45)
+		var sprite := blast.get_child(0) as Sprite3D
+		sprite.frame = mini(7, int(progress * 8))
+		sprite.modulate.a = minf(1.0, (1.0 - progress) * 4)
 		if progress >= 1.0:
 			blast.queue_free()
 			explosions.remove_at(index)
+
+func _break_vessel(vessel: Node3D) -> void:
+	for child in vessel.get_children():
+		if not child is MeshInstance3D:
+			continue
+		var piece := child as MeshInstance3D
+		if debris.size() >= DEBRIS_LIMIT:
+			debris[0]["node"].queue_free()
+			debris.pop_front()
+		var fragment := MeshInstance3D.new()
+		fragment.mesh = piece.mesh
+		fragment.material_override = piece.material_override
+		add_child(fragment)
+		fragment.global_transform = piece.global_transform
+		# Recenter the real mesh around its own bounds so hull sections tumble individually.
+		var center := piece.mesh.get_aabb().get_center()
+		var pivot := Node3D.new()
+		add_child(pivot)
+		pivot.global_position = piece.to_global(center)
+		fragment.reparent(pivot, true)
+		var hull_piece := piece.name.begins_with("HullSection")
+		var angle := rng.randf_range(0, TAU)
+		debris.append({
+			"node": pivot,
+			"velocity": Vector3(cos(angle) * 3.0, sin(angle) * 2.5, rng.randf_range(-0.3, 0.3)),
+			"spin": Vector3(rng.randf_range(-0.8, 0.8), rng.randf_range(-0.8, 0.8), rng.randf_range(-1.2, 1.2)),
+			"buoyancy": -0.8 if hull_piece else 0.3,
+			"life": 5.0
+		})
+
+func _update_debris(delta: float) -> void:
+	for index in range(debris.size() - 1, -1, -1):
+		var fragment: Dictionary = debris[index]
+		var node: Node3D = fragment["node"]
+		var velocity: Vector3 = fragment["velocity"]
+		velocity *= exp(-1.1 * delta)
+		velocity.y += float(fragment["buoyancy"]) * delta
+		fragment["velocity"] = velocity
+		node.position += velocity * delta
+		node.rotation += fragment["spin"] * delta
+		node.position.y = maxf(node.position.y, -10.5)
+		if node.position.y <= -10.5:
+			fragment["velocity"] = Vector3.ZERO
+			fragment["spin"] = Vector3.ZERO
+		fragment["life"] -= delta
+		node.scale = Vector3.ONE * clampf(float(fragment["life"]), 0.0, 1.0)
+		if fragment["life"] <= 0:
+			node.queue_free()
+			debris.remove_at(index)
 
 func _update_charges(delta: float) -> void:
 	for index in range(charges.size() - 1, -1, -1):
