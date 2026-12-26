@@ -1,6 +1,7 @@
 const STORAGE_KEY = 'ssn989-progress';
 const MAX_NUMBER = Number.MAX_SAFE_INTEGER;
 const MAX_TEXT_LENGTH = 100;
+const LEGACY_MISSIONS = ['escort', 'minefield', 'deep', 'volcanic'];
 
 function storageOrDefault(storage) {
   try {
@@ -86,6 +87,8 @@ function topScores(values) {
 function sanitize(progress) {
   progress = object(progress);
   const upgrades = object(field(progress, 'upgrades'));
+  const service = object(field(progress, 'service'));
+  const completedMissions = unique(array(field(progress, 'completedMissions'), text));
   return {
     bestScore: number(field(progress, 'bestScore')),
     unlockedEra: number(field(progress, 'unlockedEra'), 2),
@@ -95,10 +98,17 @@ function sanitize(progress) {
       sonar: number(field(upgrades, 'sonar')),
       torpedo: number(field(upgrades, 'torpedo'))
     },
-    completedMissions: unique(array(field(progress, 'completedMissions'), text)),
+    completedMissions,
     achievements: unique(array(field(progress, 'achievements'), text)),
     campaignNode: number(field(progress, 'campaignNode')),
-    highScores: topScores(array(field(progress, 'highScores'), scoreRecord))
+    highScores: topScores(array(field(progress, 'highScores'), scoreRecord)),
+    service: {
+      missions: unique([
+        ...array(field(service, 'missions'), text),
+        ...completedMissions.filter(id => LEGACY_MISSIONS.includes(id)).map(id => `ww2/${id}`)
+      ]),
+      medals: unique(array(field(service, 'medals'), text))
+    }
   };
 }
 
@@ -137,7 +147,11 @@ export function saveProgress(progress, storage) {
     completedMissions: unique([...saved.progress.completedMissions, ...incoming.completedMissions]),
     achievements: unique([...saved.progress.achievements, ...incoming.achievements]),
     campaignNode: Math.max(saved.progress.campaignNode, incoming.campaignNode),
-    highScores: topScores([...saved.progress.highScores, ...incoming.highScores])
+    highScores: topScores([...saved.progress.highScores, ...incoming.highScores]),
+    service: {
+      missions: unique([...saved.progress.service.missions, ...incoming.service.missions]),
+      medals: unique([...saved.progress.service.medals, ...incoming.service.medals])
+    }
   };
 
   if (saved.readable) {

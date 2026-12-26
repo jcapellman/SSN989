@@ -22,13 +22,21 @@
       <div>
         <p class="eyebrow"><span></span> SINGLE PLAYER CAMPAIGN</p>
         <h1>Silent <em>Running.</em></h1>
-        <p class="subtitle">Dive deep. Hunt quietly. Make every torpedo count.</p>
+        <p class="subtitle">Four generations. One family. A legacy beneath the waves.</p>
       </div>
       <div class="mission-label"><span>YOUR MISSION</span><strong>Rule the depths<span>.</span></strong></div>
     </section>
 
     <section class="game-frame" aria-label="Submarine arcade game">
       <div class="patrol-setup">
+        <label>CAMPAIGN
+          <select id="campaign-select">
+            <option value="ww2">World War II · Elias Morgan</option>
+            <option value="coldwar">Cold War · Daniel Morgan</option>
+            <option value="modern">Modern · Maya Morgan</option>
+            <option value="future">Post-modern · Avery Morgan</option>
+          </select>
+        </label>
         <label>MISSION
           <select id="mission-select">
             <option value="escort">Arctic convoy escort</option>
@@ -37,7 +45,6 @@
             <option value="volcanic">Volcanic trench salvage</option>
           </select>
         </label>
-        <label>STARTING VESSEL <select id="boat-select" aria-label="Starting vessel"></select></label>
         <label>TORPEDO
           <select id="torpedo-select">
             <option value="standard">Standard · fast reload</option>
@@ -49,7 +56,7 @@
       <div class="hud">
         <div class="hud-item vessel"><span>ACTIVE VESSEL</span><strong id="vessel">GATO CLASS <small> / 1943</small></strong></div>
         <div class="hud-item integrity"><span>HULL INTEGRITY</span><div class="hull-row"><div class="hull-track"><i id="hull"></i></div><strong id="health">100%</strong></div></div>
-        <div class="hud-item"><span>HOSTILES SUNK</span><strong id="kills">00</strong></div>
+        <div class="hud-item"><span>HOSTILES DEFEATED</span><strong id="kills">00</strong></div>
         <div class="hud-item score"><span>MISSION SCORE</span><strong id="score">000000</strong></div>
       </div>
       <div class="viewport">
@@ -63,8 +70,8 @@
           <div class="overlay-content">
             <div class="overlay-kicker"><span></span> THE OCEAN IS YOUR BATTLEFIELD</div>
             <h2 id="overlay-title">RUN SILENT.<br><em>STRIKE FIRST.</em></h2>
-            <p id="overlay-copy">Take command beneath the waves. Sink hostile submarines, evade falling depth charges, and evolve your fleet through the ages.</p>
-            <button id="start" type="button">BEGIN PATROL <span>↗</span></button>
+            <p id="overlay-copy">Command four generations of submarine captains. Complete missions, earn promotions and medals, and carry the family log into the next era.</p>
+            <div class="overlay-actions"><button id="start" type="button">BEGIN PATROL <span>↗</span></button><button id="archive-open" class="archive-button" type="button" aria-haspopup="dialog">FLEET ARCHIVE</button></div>
             <div class="overlay-foot">NO CREW. NO BACKUP. JUST YOU AND THE DEEP.</div>
           </div>
         </div>
@@ -75,14 +82,17 @@
         <div class="footer-actions"><button id="sound-toggle" class="sound-button" type="button" aria-pressed="true">SOUND ON <span>♫</span></button><button id="fullscreen" class="sound-button" type="button" aria-pressed="false">FULLSCREEN</button><button id="pause" class="pause-button" type="button">PAUSE / RESUME</button><span class="footer-right">SONAR ACTIVE <span>⌁</span></span></div>
       </div>
       <div class="mission-bar">
-        <div><strong>OBJECTIVE</strong> <span id="objective" aria-live="polite">Select a mission and begin your patrol.</span></div>
-        <div class="tactical"><span id="tools-status">SONAR READY · DECOYS 3</span><button id="sonar" type="button">SONAR <kbd>Q</kbd></button><button id="decoy" type="button">DECOY <kbd>E</kbd></button></div>
+        <div><strong>OBJECTIVE</strong> <span id="objective" aria-live="polite">Select a mission and begin your patrol.</span><br><span id="threat-status"></span></div>
+        <div class="tactical"><span id="tools-status">SONAR READY · DECOYS 3</span><button id="sonar" type="button">SONAR <kbd>Q</kbd></button><button id="decoy" type="button">DECOY <kbd>E</kbd></button><button id="ability" type="button">SILENT RUNNING [F]</button></div>
       </div>
       <section class="campaign-panel" aria-label="Campaign and upgrades">
         <div class="campaign-map-panel">
           <p class="section-label">03 <span>/</span> CAMPAIGN MAP</p>
           <p id="campaign-story" class="campaign-story">A distress call has arrived from the North Atlantic.</p>
           <div id="campaign-map" class="campaign-map" aria-label="Campaign mission route"></div>
+          <p class="section-label">FAMILY SERVICE RECORD</p>
+          <div id="service-record" class="service-record" aria-live="polite"></div>
+          <p class="medal-hint">Earn medals for victory, an untouched hull, an intact convoy, sinking a flagship, and successful salvage.</p>
         </div>
         <div class="upgrade-panel">
           <p class="section-label">04 <span>/</span> REFIT &amp; RECORDS</p>
@@ -119,19 +129,29 @@
           <div><kbd>P</kbd><strong>PAUSE</strong></div>
           <div><kbd>Q</kbd><strong>SONAR</strong></div>
           <div><kbd>E</kbd><strong>DECOY</strong></div>
+          <div><kbd>F</kbd><strong>ERA ABILITY</strong></div>
         </div>
       </div>
       <div class="progression">
-        <p class="section-label">02 <span>/</span> FLEET PROGRESSION</p>
+        <p class="section-label">02 <span>/</span> FAMILY CAMPAIGNS</p>
         <div class="era-list">
-          <div><b>01</b><span><strong>GATO CLASS</strong><small>WWII · START</small></span></div>
-          <div><b>02</b><span><strong>SKIPJACK CLASS</strong><small>COLD WAR · 5 SINKS</small></span></div>
-          <div><b>03</b><span><strong>SEAWOLF CLASS</strong><small>MODERN · 12 SINKS</small></span></div>
+          <div><b>01</b><span><strong>WWII</strong><small>1939–1945</small></span></div>
+          <div><b>02</b><span><strong>COLD WAR</strong><small>1947–1989</small></span></div>
+          <div><b>03</b><span><strong>MODERN</strong><small>1998–2022</small></span></div>
+          <div><b>04</b><span><strong>SSN 989</strong><small>POST-MODERN</small></span></div>
         </div>
       </div>
     </section>
     <footer><span>SSN 989 <i> / </i> AN ARCADE EXPERIENCE</span><span>BUILT FOR THE DEEP &nbsp; ◈</span></footer>
   </main>
+  <dialog id="archive-dialog" class="archive-dialog" aria-labelledby="archive-title">
+    <div class="archive-heading">
+      <div><p class="section-label">FLEET INTELLIGENCE</p><h2 id="archive-title">Fleet <em>Archive.</em></h2></div>
+      <button id="archive-close" type="button" autofocus>CLOSE</button>
+    </div>
+    <p>Explore every campaign, including locked missions. The historical vessel classes and service dates are real; the missions, matchups and gameplay statistics are fictional. The U.S. entered WWII in 1941, and its submarines mostly fought in the Pacific; the 1939 start and Atlantic U-boat campaign are alternate history. The post-modern campaign is entirely speculative.</p>
+    <div id="archive-list"></div>
+  </dialog>
   <script type="module" src="game.js"></script>
 </body>
 </html>

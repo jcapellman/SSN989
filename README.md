@@ -1,9 +1,7 @@
 # SSN 989: Silent Running
 
-A side-scrolling submarine arcade game. Sink enemy submarines, avoid depth
-charges and collisions, complete missions, and unlock faster, more capable
-submarines as your patrol progresses. Advancing to a new era also repairs
-some hull damage.
+A side-scrolling submarine arcade game following four generations of the
+Morgan family from World War II into the near future.
 
 ## Play
 
@@ -28,31 +26,82 @@ controls are overlaid on the game for touch devices. Your patrol ends when
 your hull integrity reaches zero. Surface caustics, drifting silt, light
 shafts, parallax terrain, and blast shockwaves are rendered in the canvas.
 
-Choose a mission, an unlocked starting vessel, and a torpedo type before
-beginning. Standard torpedoes are fast and reload quickly; heavy torpedoes
-are slower but deal more damage. Use Q or **SONAR** to reveal mines and E
-or **DECOY** to divert depth charges. Sonar has a cooldown and each patrol
-has a limited supply of decoys.
+Choose an unlocked campaign, mission, and torpedo type before beginning.
+Select **Fleet Archive** on the patrol menu to browse every era, including
+locked missions, player submarines, opposing classes, and historical sources.
+Each mission assigns a period-appropriate vessel; replaying an earlier mission
+uses that mission's vessel.
+Standard torpedoes are fast and reload quickly; heavy torpedoes are slower
+but deal more damage. Use Q or **SONAR** to reveal mines, E or **DECOY**
+to divert depth charges, and F or the ability button to use your era's
+special ability. Sonar and abilities have cooldowns; decoys are limited.
 
 * **Arctic convoy escort:** protect the convoy until it reaches safety.
-* **Coastal mine clearance:** reveal and destroy eight mines.
-* **Deep-ocean hunt:** sink 15 hostiles, including a boss submarine.
-* **Volcanic trench salvage:** recover salvage from the thermal vents while
-  surviving the deep.
+* **Coastal mine clearance:** reveal and destroy a field of mines.
+* **Deep-ocean hunt:** defeat a hostile fleet, including a boss submarine.
+* **Volcanic trench salvage:** recover research capsules while surviving
+  the deep.
 
-Enemy patrols, surface searchlights, and boss submarines increase the
-challenge. Your best score and unlocked vessels are stored locally on the
-device; clearing browser storage will reset them. Settings provide volume,
-reduced visual effects, and optional haptic feedback. The fullscreen button
-also requests landscape orientation when supported by the device.
+Each era revisits these four mission types with its own story and escalating
+objectives. Enemy patrols, surface searchlights, and boss submarines increase
+the challenge. Settings provide volume, reduced visual effects, and optional
+haptic feedback. The fullscreen button also requests landscape orientation
+when supported by the device.
 
 ## Campaign and refits
 
-Follow the campaign map to unlock the next mission. Successful patrols award
-credits and add a score entry to the local leaderboard. Spend credits between
-patrols on hull plating, sonar arrays, or torpedo tubes. Achievements track
-campaign milestones and combat feats. Campaign records are stored on this
-device in the browser; they do not synchronize across devices.
+Complete each era's four missions in order to unlock the next generation:
+
+* **World War II — Elias Morgan:** Silent Running halves movement
+  speed and prevents new surface depth-charge drops for six seconds. Existing
+  charges and boss attacks remain dangerous.
+* **Cold War — Daniel Morgan:** Burst Speed increases movement
+  speed for four seconds.
+* **Modern — Maya Morgan:** Towed Array reveals mines and marks
+  hard-to-see hunters for eight seconds. Revealed mines can be destroyed.
+* **Post-modern — Avery Morgan:** Drone Decoy distracts depth
+  charges for up to eight seconds. Movement controls steer the drone while
+  the submarine holds position; a charge destroys the drone on contact. In the
+  final mission, the fictional **SSN 989 Abyssal** replaces the drone with
+  Quantum Pulse: an expanding wave that destroys depth charges and damages each
+  hostile it reaches once.
+
+The fleet progresses with the mission timeline:
+
+| Campaign | Player vessels in order | Opposing submarines in order |
+| --- | --- | --- |
+| WWII | Sargo, Gato, Balao, Tench | Type VIIB, VIIC, VIIC/41, VIIC/41; rare Type XXI boss |
+| Cold War | Tench, Nautilus, Sturgeon, Los Angeles | Soviet S class, Whiskey, Victor I, Victor III |
+| Modern | Seawolf, Virginia, Virginia Block III, Virginia Block IV | Akula I, Improved Akula, Yasen, Yasen-M |
+| Post-modern | Orca flights I–III, SSN 989 Abyssal | Fictional Wraith I–IV and autonomous drones |
+
+Historical entries are based on classes in service by each mission's year,
+not on documented matchups. The U.S. entered WWII in December 1941 and its
+submarines primarily fought in the Pacific; the 1939 opening and Atlantic
+combat against U-boats are alternate history. Type XXI patrols were rare and
+occurred only at the end of the war. The future fleet is entirely fictional.
+The game's movement, durability, and weapons are arcade approximations, not
+historical specifications. Historical references are linked in the archive.
+
+Each commander starts as an ensign and earns a promotion for each distinct
+mission completed, up to commander. The family service record preserves their
+individual ranks and fictional medals: Patrol Commendation for a victory,
+Untouched Hull for a victory without damage, Convoy Guardian for an intact
+convoy, Flagship Hunter for sinking a boss on a successful patrol, and
+Recovery Medal for completing a salvage mission. Replaying a mission cannot
+earn another promotion or duplicate a medal. A failed patrol grants neither.
+
+Successful patrols award credits; all patrols add a local score entry. Spend
+credits between patrols on hull plating, sonar arrays, or torpedo tubes.
+Achievements track campaign milestones and combat feats. At five and twelve
+hostile defeats within a patrol, the hull is repaired by 30 points.
+
+Records, credits, upgrades, achievements, and scores are stored locally and
+do not synchronize across devices. Clearing browser storage resets them.
+Existing saves retain their progress; previously completed missions count
+toward the World War II campaign. Previously unlocked vessels remain recorded,
+but each mission now assigns its timeline's vessel rather than allowing a
+different starting vessel.
 
 ### Install on Android
 
@@ -60,9 +109,5 @@ Host the game over HTTPS, open it in Chrome on your Android device, then tap
 **Install App** if offered or select **Install app** / **Add to Home screen**
 from Chrome's menu. Launch SSN 989 from your home screen for a standalone
 experience. After the first visit, the game shell is cached for offline play.
-
-Sink 5 enemies in a patrol to unlock the Skipjack class and 12 to unlock
-the Seawolf class. Each submarine has improved speed and torpedo reload time.
-Unlocked vessels remain available for future patrols.
 
 Run the focused game-rule tests with `npm test` (Node.js required).
