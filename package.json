@@ -1,0 +1,10 @@
+{
+  "name": "ssn989",
+  "version": "1.0.0",
+  "description": "An arcade submarine combat game",
+  "scripts": {
+    "test": "node --test"
+  },
+  "type": "module",
+  "private": true
+}
