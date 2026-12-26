@@ -31,6 +31,7 @@ footer{border-top:1px solid var(--line);display:flex;justify-content:space-betwe
 .medal-hint{color:#758b85;font:10px/1.5 "DM Mono",monospace;margin:10px 0 0}
 .overlay-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.overlay .archive-button{min-width:120px;background:#102b2b;color:var(--lime);border:1px solid #718c79;text-align:center}.overlay .archive-button:hover{background:#1b3c37}
 .archive-dialog{width:min(920px,94vw);max-height:88vh;overflow:auto;background:#0b1c1e;color:var(--cream);border:1px solid #52675d;padding:24px}.archive-dialog::backdrop{background:#020b0deb}.archive-heading{display:flex;justify-content:space-between;align-items:start;gap:15px}.archive-heading .section-label{margin-bottom:10px}.archive-heading h2{font-size:clamp(34px,5vw,55px)}.archive-heading button{background:#102b2b;color:var(--lime);border:1px solid #52675d;padding:12px;cursor:pointer}.archive-dialog>p{color:#a6bcb0;font:12px/1.6 sans-serif}.archive-dialog section{border-top:1px solid var(--line);margin-top:20px;padding-top:16px}.archive-dialog h3{color:var(--lime);font:700 14px "DM Mono",monospace}.archive-dialog article{border-left:2px solid #52675d;margin:12px 0;padding-left:12px}.archive-dialog h4{font:700 11px "DM Mono",monospace;margin:0 0 7px}.archive-dialog article p{color:#a6bcb0;font:12px/1.5 sans-serif;margin:3px 0}.archive-dialog a{color:var(--lime)}
+.archive-vessel-art{display:block;width:min(220px,100%);height:auto;margin:3px 0 8px;background:linear-gradient(#173c40,#0c272e);border:1px solid #344945}
 .campaign-map{display:flex;align-items:center;gap:0;overflow-x:auto;padding:5px 2px 10px}
 .campaign-node{display:flex;align-items:center;gap:8px;flex:1;min-width:110px;border:0;background:none;color:#657c72;text-align:left;padding:0;cursor:pointer}
 .campaign-node::after{content:"";height:1px;background:#344945;flex:1;min-width:9px;margin:0 8px}
@@ -53,3 +54,20 @@ footer{border-top:1px solid var(--line);display:flex;justify-content:space-betwe
 @media(max-width:480px){.top-right{font-size:0}.top-right .status-dot{margin:0}.top-divider{display:none}.install-button{font-size:8px;padding:8px}.intro h1{font-size:54px}.subtitle{font-size:12px}.hud{grid-template-columns:1.2fr 1fr .65fr .8fr}.hud-item strong{font-size:13px}.hull-track{width:30px}.hull-row strong{font-size:9px}.overlay-content{max-width:92%}h2{font-size:31px;margin-bottom:8px}.overlay-content p{font-size:10px;margin-bottom:8px}.overlay button{padding:9px}.touch-controls{left:10px;right:10px;bottom:10px}.era-list{gap:5px}.era-list>div{gap:5px}.era-list b{font-size:20px}.era-list strong{font-size:11px}.era-list small{font-size:7px}footer{font-size:7px}}
 @media(max-width:480px){.overlay{align-items:flex-start;overflow-y:auto}.overlay-content{padding-top:8px;padding-bottom:8px}.overlay-actions{gap:5px;flex-wrap:nowrap}.overlay .archive-button{min-width:0;flex:none;font-size:9px;white-space:nowrap}.overlay-actions #start{min-width:0;flex:1;white-space:nowrap}.archive-dialog{padding:16px}.era-list{flex-wrap:wrap}}
 @media(max-width:360px){.overlay-kicker{display:none}}
+/* Give the patrol priority over surrounding page chrome. */
+.shell{max-width:1760px;padding:0 clamp(6px,1.5vw,24px)}
+.topbar{height:52px}
+.intro{padding:18px 0 16px}
+.intro h1{font-size:clamp(34px,4vw,56px);margin-bottom:7px}
+.intro .eyebrow{margin-bottom:7px}
+.hud{min-height:58px}
+@media(max-width:800px){.shell{padding:0 6px}.topbar{height:44px}.intro{padding:12px 0}.intro h1{font-size:38px}.hud{min-height:0}}
+@media(max-height:500px) and (orientation:landscape){
+  .topbar,.intro{display:none}
+  .game-frame:not(:fullscreen) .patrol-setup{padding:4px 10px;gap:6px}
+  .game-frame:not(:fullscreen) .patrol-setup label{gap:2px;font-size:8px}
+  .game-frame:not(:fullscreen) .patrol-setup select{padding:4px;font-size:11px}
+  .game-frame:not(:fullscreen) .hud{min-height:42px;padding:4px 12px}
+  .game-frame:not(:fullscreen) .hud-item>span{margin-bottom:3px}
+  .game-frame:not(:fullscreen) .viewport{width:min(100%,calc((100vh - 122px) * 16 / 9));margin:auto}
+}

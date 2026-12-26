@@ -2,6 +2,8 @@ import { clamp, eraForKills, overlaps, ERAS, CAMPAIGNS, MISSION_IDS, MEDALS, ser
 import { createSoundSystem } from './sound.js';
 import { loadProgress, saveProgress } from './progress.js';
 import { createOptions } from './options.js';
+import { createVesselRenderer } from './vessels.js';
+import { createSceneryRenderer } from './scenery.js';
 
 const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
@@ -11,6 +13,8 @@ const keys = new Set();
 let state = 'ready', lastTime = 0, clock = 0, game;
 const audio = createSoundSystem();
 const options = createOptions(audio);
+const vesselRenderer = createVesselRenderer();
+const sceneryRenderer = createSceneryRenderer();
 const missions = {
   escort: { name: 'ARCTIC ESCORT', story: 'Protect the convoy and open a route to the coast.', colors: ['#9bbabd', '#497781', '#234c5a', '#102f40', '#071d2b'] },
   minefield: { name: 'COASTAL MINE CLEARANCE', story: 'Clear the coastal mines to reach deeper waters.', colors: ['#a6aa83', '#5a795f', '#315a50', '#193e3b', '#0a252b'] },
@@ -162,6 +166,15 @@ function renderArchive() {
           link.textContent = ' Source';
           paragraph.append(link);
         }
+        const preview = document.createElement('canvas');
+        preview.className = 'archive-vessel-art';
+        preview.width = 300;
+        preview.height = 100;
+        preview.setAttribute('aria-hidden', 'true');
+        const previewContext = preview.getContext('2d');
+        if (!previewContext) throw new Error('Unable to create archive preview canvas');
+        vesselRenderer.draw(previewContext, 14, 35, 272, 42, vessel.name, label === 'YOUR VESSEL');
+        paragraph.append(preview);
         parts.push(paragraph);
       }
       if (stage.ability) {
@@ -376,7 +389,10 @@ function burst(x, y, color, count = 12) {
   }
   if (count >= 18 && !options.reducedEffects) {
     for (let i = 0; i < 7; i++) {
-      game.particles.push({ x, y, vx: (Math.random() - 0.5) * 33, vy: -12 - Math.random() * 38, life: 0.7 + Math.random() * 0.6, size: 4 + Math.random() * 5, color: '#b8a58a' });
+      game.particles.push({ x, y, vx: (Math.random() - 0.5) * 33, vy: -12 - Math.random() * 38, life: 0.7 + Math.random() * 0.6, size: 4 + Math.random() * 5, color: '#b8a58a', kind: 'silt' });
+    }
+    for (let i = 0; i < 6; i++) {
+      game.particles.push({ x, y, vx: (Math.random() - 0.5) * 140, vy: (Math.random() - 0.5) * 100, life: 0.45 + Math.random() * 0.45, size: 2 + Math.random() * 3, color: '#a6b0a1', kind: 'debris' });
     }
   }
   if (game.particles.length > 220) game.particles.splice(0, game.particles.length - 220);
@@ -627,43 +643,110 @@ function update(dt) {
   updateHud();
 }
 
-function submarine(x, y, w, h, friendly, variant = 0) {
+function drawSurfaceShip(x, y, friendly) {
   ctx.save();
   ctx.translate(x, y);
-  if (!friendly) { ctx.translate(w, 0); ctx.scale(-1, 1); }
-  ctx.fillStyle = friendly ? '#a9bca6' : '#587b78';
-  ctx.beginPath();
-  ctx.moveTo(0, h * 0.48); ctx.lineTo(12, h * 0.22); ctx.lineTo(w * 0.78, h * 0.22);
-  ctx.quadraticCurveTo(w, h * 0.25, w, h * 0.5);
-  ctx.quadraticCurveTo(w * 0.92, h * 0.87, w * 0.73, h * 0.87);
-  ctx.lineTo(15, h * 0.87); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = friendly ? '#c5d0b6' : '#74918b';
-  ctx.beginPath(); ctx.moveTo(w * 0.34, h * 0.25); ctx.lineTo(w * 0.4, -h * 0.15); ctx.lineTo(w * (variant ? 0.55 : 0.51), -h * 0.15); ctx.lineTo(w * 0.58, h * 0.25); ctx.fill();
-  ctx.fillRect(w * 0.45, -h * 0.35, 3, h * 0.25);
-  ctx.fillStyle = friendly ? '#607d73' : '#365c5b';
-  ctx.fillRect(w * 0.2, h * 0.43, w * 0.47, 2);
-  ctx.fillRect(3, h * 0.05, 5, h * 0.75);
-  if (friendly) { ctx.fillStyle = '#d6ed83'; ctx.fillRect(w * 0.64, h * 0.39, 5, 3); }
+  ctx.fillStyle = friendly ? '#879d91' : '#3a5452';
+  ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(105, -13);
+  ctx.lineTo(94, -3); ctx.lineTo(11, -3); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = friendly ? '#b7c8b3' : '#59716b';
+  ctx.fillRect(19, -20, 27, 7);
+  ctx.fillRect(48, -28, 24, 15);
+  ctx.fillRect(54, -34, 13, 6);
+  ctx.fillStyle = friendly ? '#4e716f' : '#263f40';
+  for (let i = 0; i < 3; i++) ctx.fillRect(52 + i * 6, -25, 4, 3);
+  ctx.strokeStyle = friendly ? '#c1d0bb' : '#829b8c';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(61, -34); ctx.lineTo(61, -44);
+  ctx.lineTo(68, -39); ctx.moveTo(14, -12); ctx.lineTo(91, -12); ctx.stroke();
+  ctx.strokeStyle = 'rgba(214,232,215,0.35)';
+  ctx.beginPath(); ctx.moveTo(4, -2); ctx.lineTo(103, -2); ctx.stroke();
   ctx.restore();
 }
 
-function drawRidge(base, amplitude, wavelength, speed, color, phase) {
-  ctx.beginPath();
-  ctx.moveTo(0, H);
-  for (let x = 0; x <= W; x += 16) {
-    const y = base + Math.sin((x + clock * speed + phase) / wavelength) * amplitude
-      + Math.sin((x - clock * speed * 0.43 + phase) / (wavelength * 0.48)) * amplitude * 0.28;
-    ctx.lineTo(x, y);
-  }
-  ctx.lineTo(W, H);
-  ctx.closePath();
-  ctx.fillStyle = color;
+function drawDrone(drone) {
+  const { x, y, w, h } = drone;
+  const body = ctx.createLinearGradient(0, y, 0, y + h);
+  body.addColorStop(0, '#d6c1a0');
+  body.addColorStop(0.5, '#8e8172');
+  body.addColorStop(1, '#4d514f');
+  ctx.fillStyle = body;
+  ctx.beginPath(); ctx.moveTo(x, y + h * 0.5);
+  ctx.quadraticCurveTo(x + w * 0.18, y + 2, x + w * 0.7, y + 3);
+  ctx.lineTo(x + w, y + h * 0.35); ctx.lineTo(x + w, y + h * 0.65);
+  ctx.quadraticCurveTo(x + w * 0.18, y + h - 2, x, y + h * 0.5);
   ctx.fill();
+  ctx.strokeStyle = '#e2c29c'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x + w * 0.25, y + h * 0.38);
+  ctx.lineTo(x + w * 0.72, y + h * 0.38); ctx.stroke();
+  ctx.fillStyle = '#e7aa7b'; ctx.fillRect(x + w * 0.16, y + h * 0.45, 3, 2);
+}
+
+function drawMine(mine) {
+  const x = mine.x + mine.w / 2, y = mine.y + mine.h / 2;
+  const radius = Math.min(mine.w, mine.h) * 0.36;
+  ctx.strokeStyle = '#f2be86'; ctx.lineWidth = 2;
+  for (let i = 0; i < 8; i++) {
+    const angle = i * Math.PI / 4;
+    ctx.beginPath(); ctx.moveTo(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
+    ctx.lineTo(x + Math.cos(angle) * (radius + 4), y + Math.sin(angle) * (radius + 4)); ctx.stroke();
+  }
+  const body = ctx.createLinearGradient(0, y - radius, 0, y + radius);
+  body.addColorStop(0, '#eac298'); body.addColorStop(0.45, '#a67660'); body.addColorStop(1, '#553f40');
+  ctx.fillStyle = body; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#efd2a8'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - radius * 0.7, y); ctx.lineTo(x + radius * 0.7, y); ctx.stroke();
+}
+
+function drawTorpedo(torpedo) {
+  const { x, y, w, h } = torpedo;
+  if (!options.reducedEffects) {
+    ctx.fillStyle = 'rgba(190,225,209,0.3)';
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath(); ctx.arc(x - 4 - i * 7, y + h / 2 + Math.sin(clock * 10 + i) * (i + 1), 1.5 + i * 0.35, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  const body = ctx.createLinearGradient(0, y, 0, y + h);
+  body.addColorStop(0, '#f2f2d6'); body.addColorStop(0.5, '#a9c5b5'); body.addColorStop(1, '#537773');
+  ctx.fillStyle = body;
+  ctx.beginPath(); ctx.moveTo(x, y + 1); ctx.lineTo(x + w - h, y + 1);
+  ctx.quadraticCurveTo(x + w, y + h / 2, x + w - h, y + h - 1);
+  ctx.lineTo(x, y + h - 1); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#e8e4ba';
+  ctx.beginPath(); ctx.moveTo(x + 4, y + h / 2); ctx.lineTo(x - 2, y - 2);
+  ctx.lineTo(x + 1, y + h / 2); ctx.lineTo(x - 2, y + h + 2); ctx.closePath(); ctx.fill();
+}
+
+function drawCharge(charge) {
+  const x = charge.x + charge.w / 2, y = charge.y + charge.h / 2;
+  const radius = Math.min(charge.w, charge.h) * 0.45;
+  const body = ctx.createLinearGradient(0, y - radius, 0, y + radius);
+  body.addColorStop(0, '#ead0a2'); body.addColorStop(0.45, '#b78867'); body.addColorStop(1, '#614b48');
+  ctx.fillStyle = body; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#72574c'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(x - radius * 0.8, y); ctx.lineTo(x + radius * 0.8, y); ctx.stroke();
+  ctx.fillStyle = '#f3d9aa'; ctx.fillRect(x - 2, y - radius * 0.5, 3, 2);
+}
+
+function drawWake(x, y, direction) {
+  if (options.reducedEffects) return;
+  const wake = ctx.createLinearGradient(x, 0, x + direction * 42, 0);
+  wake.addColorStop(0, 'rgba(177,221,210,0.22)');
+  wake.addColorStop(1, 'rgba(177,221,210,0)');
+  ctx.fillStyle = wake;
+  ctx.beginPath(); ctx.ellipse(x + direction * 20, y, 22, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(200,231,218,0.3)';
+  for (let i = 0; i < 4; i++) {
+    const drift = (clock * 15 + i * 10) % 40;
+    ctx.beginPath(); ctx.arc(x + direction * drift, y + Math.sin(clock * 2 + i) * (1 + drift / 12), 0.6 + drift / 30, 0, Math.PI * 2); ctx.fill();
+  }
 }
 
 function draw() {
   const gradient = ctx.createLinearGradient(0, 0, 0, H);
-  const colors = missions[game?.mission || 'escort'].colors;
+  const mission = game?.mission || 'escort';
+  const { colors } = missions[mission];
   [0, 0.09, 0.38, 0.72, 1].forEach((stop, i) => gradient.addColorStop(stop, colors[i]));
   ctx.fillStyle = gradient; ctx.fillRect(0, 0, W, H);
   ctx.save();
@@ -674,11 +757,13 @@ function draw() {
   // Sunbeams break into wavering shafts as they descend through the water.
   for (let i = 0; i < (options.reducedEffects ? 2 : 8); i++) {
     const x = ((i * 157 - clock * (5 + i % 3 * 2)) % (W + 150) + W + 150) % (W + 150) - 75;
-    const width = 23 + i % 3 * 12;
-    const beam = ctx.createLinearGradient(0, surface, 0, H * 0.8);
-    beam.addColorStop(0, 'rgba(202,226,184,0.13)');
-    beam.addColorStop(0.55, 'rgba(138,200,179,0.045)');
-    beam.addColorStop(1, 'rgba(87,162,157,0)');
+    const width = 46 + i % 3 * 14;
+    const beam = ctx.createLinearGradient(x, surface, x + width, surface + width * 0.4);
+    beam.addColorStop(0, 'rgba(202,226,184,0)');
+    beam.addColorStop(0.35, 'rgba(202,226,184,0.035)');
+    beam.addColorStop(0.5, 'rgba(202,226,184,0.065)');
+    beam.addColorStop(0.65, 'rgba(202,226,184,0.035)');
+    beam.addColorStop(1, 'rgba(202,226,184,0)');
     ctx.fillStyle = beam;
     ctx.beginPath();
     ctx.moveTo(x, surface); ctx.lineTo(x + width, surface);
@@ -697,10 +782,7 @@ function draw() {
     ctx.strokeStyle = `rgba(183,220,190,${0.1 - band * 0.008})`;
     ctx.stroke();
   }
-  // Three independently drifting ridgelines create distant-to-near parallax.
-  drawRidge(H - 128, 21, 108, 4, '#244a4a', 20);
-  drawRidge(H - 79, 28, 126, 12, '#1b3f40', 140);
-  drawRidge(H - 35, 22, 82, 24, '#102f34', 330);
+  sceneryRenderer.draw(ctx, mission, clock, options.reducedEffects);
   // Suspended silt and tiny bubbles give the water depth and scale.
   for (let i = 0; i < (options.reducedEffects ? 12 : 54); i++) {
     const x = (i * 197 + clock * (3 + i % 5 * 1.4)) % W;
@@ -730,22 +812,26 @@ function draw() {
   // Surface patrol ship marks the source of falling depth charges.
   const shipX = (W * 0.68 + Math.sin(clock * 0.2) * 90);
   const lightX = shipX + 50 + Math.sin(clock * 0.7) * 220;
-  ctx.fillStyle = 'rgba(242, 235, 174, 0.10)';
+  const searchlight = ctx.createLinearGradient(0, surface, 0, surface + 230);
+  searchlight.addColorStop(0, 'rgba(242,235,174,0.15)');
+  searchlight.addColorStop(1, 'rgba(242,235,174,0.015)');
+  ctx.fillStyle = searchlight;
   ctx.beginPath(); ctx.moveTo(shipX + 50, surface); ctx.lineTo(lightX - 70, surface + 230); ctx.lineTo(lightX + 70, surface + 230); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#243c3b'; ctx.beginPath(); ctx.moveTo(shipX, surface - 12); ctx.lineTo(shipX + 100, surface - 12); ctx.lineTo(shipX + 88, surface - 3); ctx.lineTo(shipX + 14, surface - 3); ctx.fill();
-  ctx.fillRect(shipX + 38, surface - 23, 28, 11); ctx.fillRect(shipX + 51, surface - 31, 3, 10);
-  if (!game) return;
+  drawSurfaceShip(shipX, surface, false);
+  if (!game) { ctx.restore(); return; }
   if (game.mission === 'escort') {
-    ctx.fillStyle = '#bcc9b1';
-    ctx.fillRect(90, surface - 10, 105, 8);
-    ctx.fillRect(125, surface - 20, 33, 10);
+    drawSurfaceShip(90, surface, true);
   }
   for (const e of game.enemies) {
     ctx.globalAlpha = e.behavior === 'hunter' && game.campaign === 2 && game.sonarTimer <= 0 && game.abilityTimer <= 0 ? 0.3 : 1;
+    drawWake(e.x + e.w, e.y + e.h * 0.55, 1);
     if (e.behavior === 'drone') {
-      ctx.fillStyle = '#bf8f75'; ctx.fillRect(e.x, e.y + 5, e.w, e.h - 10);
-      ctx.strokeStyle = '#e2c29c'; ctx.strokeRect(e.x + 8, e.y, e.w - 16, e.h);
-    } else submarine(e.x, e.y, e.w, e.h, false, e.behavior === 'boss');
+      drawDrone(e);
+    } else {
+      const stage = currentStage();
+      const name = e.vessel || (e.behavior === 'boss' ? (stage.boss || stage.enemy).name : stage.enemy.name);
+      vesselRenderer.draw(ctx, e.x, e.y, e.w, e.h, name, false);
+    }
     ctx.globalAlpha = 1;
     if (e.behavior === 'hunter' && game.campaign === 2 && game.abilityTimer > 0) {
       ctx.strokeStyle = '#d4ed73'; ctx.strokeRect(e.x - 4, e.y - 7, e.w + 8, e.h + 14);
@@ -755,14 +841,23 @@ function draw() {
       ctx.font = '10px monospace'; ctx.fillText(e.vessel || 'FLAGSHIP', e.x, e.y - 19);
     }
   }
-  if (game.sonarTimer > 0 || (game.campaign === 2 && game.abilityTimer > 0)) for (const m of game.mines) {
-    ctx.strokeStyle = '#f2be86'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(m.x + 13, m.y + 13, 12, 0, Math.PI * 2); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(m.x, m.y + 13); ctx.lineTo(m.x + 26, m.y + 13); ctx.moveTo(m.x + 13, m.y); ctx.lineTo(m.x + 13, m.y + 26); ctx.stroke();
-  }
+  if (game.sonarTimer > 0 || (game.campaign === 2 && game.abilityTimer > 0)) for (const m of game.mines) drawMine(m);
   for (const item of game.salvage) {
-    ctx.fillStyle = '#e8d596'; ctx.fillRect(item.x, item.y, item.w, item.h);
-    ctx.strokeStyle = '#6f5344'; ctx.strokeRect(item.x + 4, item.y + 4, item.w - 8, item.h - 8);
+    const capsule = ctx.createLinearGradient(0, item.y, 0, item.y + item.h);
+    capsule.addColorStop(0, '#f1e4b7'); capsule.addColorStop(0.5, '#c6b37f'); capsule.addColorStop(1, '#746d5c');
+    ctx.fillStyle = capsule;
+    ctx.beginPath(); ctx.moveTo(item.x + item.w * 0.25, item.y + item.h * 0.2);
+    ctx.lineTo(item.x + item.w * 0.75, item.y + item.h * 0.2);
+    ctx.quadraticCurveTo(item.x + item.w, item.y + item.h * 0.2, item.x + item.w, item.y + item.h * 0.5);
+    ctx.quadraticCurveTo(item.x + item.w, item.y + item.h * 0.8, item.x + item.w * 0.75, item.y + item.h * 0.8);
+    ctx.lineTo(item.x + item.w * 0.25, item.y + item.h * 0.8);
+    ctx.quadraticCurveTo(item.x, item.y + item.h * 0.8, item.x, item.y + item.h * 0.5);
+    ctx.quadraticCurveTo(item.x, item.y + item.h * 0.2, item.x + item.w * 0.25, item.y + item.h * 0.2); ctx.fill();
+    ctx.strokeStyle = '#6f5344'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(item.x + item.w * 0.35, item.y + item.h * 0.25);
+    ctx.lineTo(item.x + item.w * 0.35, item.y + item.h * 0.75);
+    ctx.moveTo(item.x + item.w * 0.65, item.y + item.h * 0.25);
+    ctx.lineTo(item.x + item.w * 0.65, item.y + item.h * 0.75); ctx.stroke();
   }
   for (const d of game.decoys) {
     ctx.strokeStyle = '#b1e6d5'; ctx.lineWidth = 2;
@@ -776,29 +871,42 @@ function draw() {
     ctx.strokeStyle = '#91e4ff'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(pulse.x, pulse.y, pulse.radius, 0, Math.PI * 2); ctx.stroke();
   }
-  for (const t of game.torpedoes) {
-    ctx.fillStyle = 'rgba(165,211,194,0.42)';
-    ctx.beginPath(); ctx.ellipse(t.x - 12, t.y + 3, 13, 2 + Math.sin(clock * 12 + t.x) * 0.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#e0e8c1'; ctx.fillRect(t.x, t.y, t.w, t.h);
-    ctx.shadowColor = '#d4edbc'; ctx.shadowBlur = 9;
-    ctx.fillStyle = '#e9f2d2'; ctx.fillRect(t.x + t.w - 4, t.y + 1, 4, 3);
-    ctx.shadowBlur = 0;
-  }
-  for (const c of game.charges) {
-    ctx.fillStyle = '#d7a977'; ctx.beginPath(); ctx.arc(c.x + 9, c.y + 9, 8, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#714d43'; ctx.beginPath(); ctx.moveTo(c.x + 4, c.y + 9); ctx.lineTo(c.x + 14, c.y + 9); ctx.stroke();
-  }
+  for (const t of game.torpedoes) drawTorpedo(t);
+  for (const c of game.charges) drawCharge(c);
   for (const p of game.particles) {
-    ctx.globalAlpha = Math.max(0, p.life);
-    ctx.fillStyle = p.color;
-    ctx.shadowColor = p.color; ctx.shadowBlur = p.size * 2;
-    ctx.beginPath(); ctx.arc(p.x, p.y, p.size * Math.min(1, p.life * 2), 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = Math.min(1, Math.max(0, p.life));
+    const size = p.size * Math.min(1, p.life * 2);
+    if (p.kind === 'silt' && !options.reducedEffects && size > 0) {
+      const cloud = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, size * 2);
+      cloud.addColorStop(0, 'rgba(184,165,138,0.5)');
+      cloud.addColorStop(1, 'rgba(184,165,138,0)');
+      ctx.fillStyle = cloud;
+      ctx.beginPath(); ctx.arc(p.x, p.y, size * 2, 0, Math.PI * 2); ctx.fill();
+    } else if (p.kind === 'debris') {
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.moveTo(p.x - size, p.y);
+      ctx.lineTo(p.x + size, p.y - size * 0.45);
+      ctx.lineTo(p.x + size * 0.4, p.y + size); ctx.closePath(); ctx.fill();
+    } else {
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color; ctx.shadowBlur = options.reducedEffects ? 0 : p.size * 2;
+      ctx.beginPath(); ctx.arc(p.x, p.y, size, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+    }
   }
   ctx.shadowBlur = 0;
   ctx.globalAlpha = 1;
   for (const ring of game.rings) {
     if (ring.delay > 0) continue;
     ctx.globalAlpha = Math.max(0, ring.life / ring.maxLife) * 0.72;
+    if (!options.reducedEffects && ring.maxLife <= 0.55 && ring.radius > 0) {
+      const glow = ctx.createRadialGradient(ring.x, ring.y, 0, ring.x, ring.y, ring.radius);
+      glow.addColorStop(0, 'rgba(255,223,174,0.18)');
+      glow.addColorStop(0.65, 'rgba(239,170,113,0.06)');
+      glow.addColorStop(1, 'rgba(239,170,113,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.ellipse(ring.x, ring.y, ring.radius, ring.radius * 0.68, 0, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.strokeStyle = ring.color; ctx.lineWidth = 2.5 * Math.max(0.35, ring.life / ring.maxLife);
     ctx.shadowColor = ring.color; ctx.shadowBlur = 13;
     ctx.beginPath(); ctx.ellipse(ring.x, ring.y, ring.radius, ring.radius * 0.68, 0, 0, Math.PI * 2); ctx.stroke();
@@ -810,18 +918,8 @@ function draw() {
     ctx.fillRect(0, 0, W, H);
   }
   ctx.globalAlpha = game.player.invulnerable > 0 && Math.floor(game.player.invulnerable * 10) % 2 ? .35 : 1;
-  submarine(game.player.x, game.player.y, game.player.w, game.player.h, true, missionIds.indexOf(game.mission) >= 2);
-  if (currentStage().ability) {
-    ctx.strokeStyle = '#91e4ff'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(game.player.x + 14, game.player.y + 23);
-    ctx.lineTo(game.player.x + 72, game.player.y + 23);
-    ctx.lineTo(game.player.x + 91, game.player.y + 16); ctx.stroke();
-    ctx.fillStyle = '#91e4ff'; ctx.fillRect(game.player.x + 20, game.player.y + 11, 25, 3);
-    if (!options.reducedEffects) {
-      ctx.fillStyle = 'rgba(145,228,255,0.5)';
-      ctx.beginPath(); ctx.ellipse(game.player.x - 7, game.player.y + 17, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
-    }
-  }
+  drawWake(game.player.x, game.player.y + game.player.h * 0.55, -1);
+  vesselRenderer.draw(ctx, game.player.x, game.player.y, game.player.w, game.player.h, currentStage().player.name, true);
   ctx.globalAlpha = 1;
   ctx.restore();
 }

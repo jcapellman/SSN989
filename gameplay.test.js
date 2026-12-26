@@ -77,6 +77,8 @@ function setup(store = storage()) {
     ERAS, clamp, eraForKills, overlaps, CAMPAIGNS, MISSION_IDS, MEDALS, serviceRank, campaignUnlocked, missionUnlocked, Element, window, document, navigator: {},
     requestAnimationFrame() {},
     createSoundSystem: () => audio,
+    createVesselRenderer: () => ({ draw() {} }),
+    createSceneryRenderer: () => ({ draw() {} }),
     createOptions: () => ({ reducedEffects: true, vibrate() {} }),
     loadProgress: () => loadProgress(store),
     saveProgress: progress => saveProgress(progress, store)
