@@ -28,6 +28,23 @@
     </section>
 
     <section class="game-frame" aria-label="Submarine arcade game">
+      <div class="patrol-setup">
+        <label>MISSION
+          <select id="mission-select">
+            <option value="escort">Arctic convoy escort</option>
+            <option value="minefield">Coastal mine clearance</option>
+            <option value="deep">Deep-ocean hunt</option>
+          </select>
+        </label>
+        <label>STARTING VESSEL <select id="boat-select" aria-label="Starting vessel"></select></label>
+        <label>TORPEDO
+          <select id="torpedo-select">
+            <option value="standard">Standard · fast reload</option>
+            <option value="heavy">Heavy · more damage, slower</option>
+          </select>
+        </label>
+        <div class="best-score">BEST SCORE <strong id="best-score">000000</strong></div>
+      </div>
       <div class="hud">
         <div class="hud-item vessel"><span>ACTIVE VESSEL</span><strong id="vessel">GATO CLASS <small> / 1943</small></strong></div>
         <div class="hud-item integrity"><span>HULL INTEGRITY</span><div class="hull-row"><div class="hull-track"><i id="hull"></i></div><strong id="health">100%</strong></div></div>
@@ -54,9 +71,23 @@
       </div>
       <div class="game-footer">
         <div><span class="live-dot"></span> <strong id="game-status">AWAITING ORDERS</strong><span class="footer-divider">/</span> <span id="era-status">WORLD WAR II ERA</span></div>
-        <div class="footer-actions"><button id="sound-toggle" class="sound-button" type="button" aria-pressed="true">SOUND ON <span>♫</span></button><button id="pause" class="pause-button" type="button">PAUSE / RESUME</button><span class="footer-right">SONAR ACTIVE <span>⌁</span></span></div>
+        <div class="footer-actions"><button id="sound-toggle" class="sound-button" type="button" aria-pressed="true">SOUND ON <span>♫</span></button><button id="fullscreen" class="sound-button" type="button" aria-pressed="false">FULLSCREEN</button><button id="pause" class="pause-button" type="button">PAUSE / RESUME</button><span class="footer-right">SONAR ACTIVE <span>⌁</span></span></div>
+      </div>
+      <div class="mission-bar">
+        <div><strong>OBJECTIVE</strong> <span id="objective" aria-live="polite">Select a mission and begin your patrol.</span></div>
+        <div class="tactical"><span id="tools-status">SONAR READY · DECOYS 3</span><button id="sonar" type="button">SONAR <kbd>Q</kbd></button><button id="decoy" type="button">DECOY <kbd>E</kbd></button></div>
       </div>
     </section>
+
+    <details class="settings">
+      <summary>SETTINGS &amp; ANDROID DISPLAY</summary>
+      <div class="settings-grid">
+        <label>VOLUME <input id="volume" type="range" min="0" max="100" step="5" value="70"></label>
+        <label>VISUAL EFFECTS <select id="visual-effects"><option value="full">Full</option><option value="reduced">Reduced</option></select></label>
+        <label><input id="haptics" type="checkbox" checked> HAPTIC FEEDBACK</label>
+      </div>
+      <p>Landscape rotation and haptics depend on your device and browser.</p>
+    </details>
 
     <section class="below">
       <div class="controls">
@@ -65,6 +96,8 @@
           <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span>or arrow keys</span><strong>MOVE</strong></div>
           <div><kbd class="wide">SPACE</kbd><strong>FIRE TORPEDO</strong></div>
           <div><kbd>P</kbd><strong>PAUSE</strong></div>
+          <div><kbd>Q</kbd><strong>SONAR</strong></div>
+          <div><kbd>E</kbd><strong>DECOY</strong></div>
         </div>
       </div>
       <div class="progression">

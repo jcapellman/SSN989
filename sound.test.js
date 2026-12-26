@@ -63,6 +63,13 @@ test('procedural soundtrack starts on demand and combat cues respect mute', asyn
 
   sound.setPaused(true);
   assert.equal(sound.enabled, true);
+  sound.setVolume(0.3);
+  assert.equal(calls.masterLevels.at(-1), 0.3);
+  sound.setVolume(4);
+  assert.equal(calls.masterLevels.at(-1), 1);
+  sound.toggle();
+  sound.setVolume(0.5);
+  assert.equal(calls.masterLevels.at(-1), 0);
 });
 
 test('audio gracefully disables when Web Audio is unavailable', async () => {

@@ -2,7 +2,7 @@ export function createSoundSystem(createContext = () => {
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   return AudioContextClass ? new AudioContextClass() : null;
 }) {
-  let context, master, music, effects, noiseBuffer, enabled = true, paused = false;
+  let context, master, music, effects, noiseBuffer, enabled = true, paused = false, volume = 0.7;
 
   function initialize() {
     if (context) return context;
@@ -10,7 +10,7 @@ export function createSoundSystem(createContext = () => {
     if (!context) return null;
 
     master = context.createGain();
-    master.gain.value = enabled ? 0.72 : 0;
+    master.gain.value = enabled ? volume : 0;
     master.connect(context.destination);
     music = context.createGain();
     music.gain.value = paused ? 0.025 : 0.11;
@@ -106,10 +106,15 @@ export function createSoundSystem(createContext = () => {
     },
     toggle() {
       enabled = !enabled;
-      if (context) master.gain.setTargetAtTime(enabled ? 0.72 : 0, context.currentTime, 0.04);
+      if (context) master.gain.setTargetAtTime(enabled ? volume : 0, context.currentTime, 0.04);
       return enabled;
     },
     get enabled() { return enabled; },
+    setVolume(value) {
+      if (!Number.isFinite(value)) return;
+      volume = Math.max(0, Math.min(1, value));
+      if (context) master.gain.setTargetAtTime(enabled ? volume : 0, context.currentTime, 0.04);
+    },
     setPaused(value) {
       paused = value;
       if (context) music.gain.setTargetAtTime(paused ? 0.025 : 0.11, context.currentTime, 0.3);
