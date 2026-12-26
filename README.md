@@ -33,12 +33,14 @@ hull and fitting meshes. Water drag slows the wreckage; heavy hull sections sink
 lighter fittings drift upward, and all fragments expire. These are bounded visual
 effects, not a full fluid/rigid-body simulation, and do not affect collisions.
 Sinkings reveal your last position to the Luftwaffe: a three-second warning
-precedes a bomber pass dropping three bombs around that location. Move away
+precedes a bomber pass above the water dropping three bombs around that location. Move away
 before they arrive. Air responses are rate-limited and remain dangerous during
 silent running. This mechanic belongs to the game's alternate-history scenario,
 not a claim about real 1939 submarine operations.
 The scrolling seabed includes layered sediment, rippled sand, rock shelves,
 instanced pebbles and kelp, and wreck fragments.
+Fleet hulls and fittings use mapped steel details; the seabed uses a mapped sand
+texture, and the water combines a mapped surface texture with animated ripples.
 Every submarine has animated screws or pump-jet rotors and rising bubble wakes,
 in combat and in the archive. Silent running reduces player propulsion effects;
 pausing freezes propellers and bubbles with the patrol.

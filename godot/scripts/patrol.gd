@@ -18,6 +18,7 @@ const ENEMY_SPAWN_X := 23.0
 const CONVOY_LINE_X := -23.0
 const SCENERY_SPAN := 78.0
 const BOMB_LIMIT := 8
+const WATER_SURFACE_Y := 9.6
 
 var player: SUBMARINE
 var camera: Camera3D
@@ -85,7 +86,12 @@ func _create_world() -> void:
 	sun.light_energy = 0.8
 	sun.shadow_enabled = false
 	add_child(sun)
-	MODELS.box(self, Vector3(60, 0.2, 8), Vector3(0, 9.5, -4), Color("#629c9e"))
+	var water := MODELS.box(self, Vector3(60, 0.2, 8), Vector3(0, 9.5, -4), Color("#629c9e"))
+	water.name = "WaterSurface"
+	var water_material := ShaderMaterial.new()
+	water_material.shader = preload("res://art/water.gdshader")
+	water_material.set_shader_parameter("water_detail", preload("res://art/water_detail.svg"))
+	water.material_override = water_material
 	var convoy_ship := Node3D.new()
 	convoy_ship.position = Vector3(-12, 8.6, -4)
 	convoy_ship.rotation.y = -PI / 2.0
@@ -93,9 +99,9 @@ func _create_world() -> void:
 	MODELS.box(convoy_ship, Vector3(4.0, 1.1, 13.0), Vector3.ZERO, Color("#657571"))
 	MODELS.box(convoy_ship, Vector3(2.5, 1.6, 3.2), Vector3(0, 1.3, 1), Color("#8d9991"))
 	MODELS.box(convoy_ship, Vector3(0.25, 2.0, 0.25), Vector3(0, 2.9, 1), Color("#8d9991"))
-	for x in [-26.0, 0.0, 26.0]:
-		var tile: Node3D = SEABED.tile()
-		tile.position.x = x
+	for i in range(3):
+		var tile: Node3D = SEABED.tile(i)
+		tile.position.x = -26.0 + i * 26.0
 		add_child(tile)
 		seabed.append(tile)
 	player = MODELS.submarine(player_profile, false, player_class)
@@ -471,7 +477,7 @@ func _update_air_raid(delta: float) -> void:
 		if air_alert <= 0:
 			air_alert = -1
 			aircraft = MODELS.bomber()
-			aircraft.position = Vector3(25, 8.0, 0)
+			aircraft.position = Vector3(25, WATER_SURFACE_Y + 1.0, 0)
 			add_child(aircraft)
 			air_drops = 3
 			air_drop_timer = 0.0
@@ -481,7 +487,7 @@ func _update_air_raid(delta: float) -> void:
 		air_drop_timer -= delta
 		if aircraft.position.x <= air_target_x + 2.5 and air_drops > 0 and air_drop_timer <= 0 and bombs.size() < BOMB_LIMIT:
 			var bomb: Node3D = MODELS.bomb()
-			bomb.position = Vector3(air_target_x + (air_drops - 2) * 2.5, 7.5, 0)
+			bomb.position = aircraft.position + Vector3(0, -0.3, 0)
 			add_child(bomb)
 			bombs.append({"node": bomb, "speed": 1.0, "life": 8.0})
 			air_drops -= 1

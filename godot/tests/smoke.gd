@@ -105,6 +105,7 @@ func _run() -> void:
 					var vertices := 0
 					for piece: MeshInstance3D in boat.find_children("*", "MeshInstance3D", true, false):
 						vertices += piece.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size()
+						check(piece.material_override is ShaderMaterial and piece.material_override.get_shader_parameter("steel_detail") != null, "mapped steel material covers every model part for " + name)
 					check(vertices > 4000, "model contains detailed geometry for " + name)
 					check(boat.get_child(0).mesh is ArrayMesh, "hull is a class-shaped mesh for " + name)
 					var hull_arrays: Array = boat.get_child(1).mesh.surface_get_arrays(0)
@@ -148,6 +149,12 @@ func _run() -> void:
 	var patrol = main.screen
 	patrol.set_process(false)
 	check(patrol.seabed[0].find_children("*", "MultiMeshInstance3D", true, false).size() == 2, "seabed includes instanced pebbles and seaweed")
+	var ground_material := patrol.seabed[0].get_child(0).material_override as ShaderMaterial
+	var water_material := patrol.get_node("WaterSurface").material_override as ShaderMaterial
+	check(ground_material.get_shader_parameter("sand_detail") != null and water_material.get_shader_parameter("water_detail") != null, "seabed and water shaders use mapped textures")
+	for variant in range(3):
+		check(is_equal_approx(patrol.SEABED.height(-13.0, variant), patrol.SEABED.height(13.0, variant)), "seabed tile edges join without height seams")
+	check(not is_equal_approx(patrol.SEABED.height(0.0, 0), patrol.SEABED.height(0.0, 1)), "adjacent seabed tiles have different terrain profiles")
 	var boom: AudioStreamWAV = main.audio.sounds["sink"]
 	var tail_energy := 0.0
 	for sample in range(int(boom.mix_rate * 0.5), int(boom.mix_rate * 1.2), 50):
@@ -308,7 +315,10 @@ func _run() -> void:
 	patrol._alert_aircraft()
 	var reported_x: float = patrol.player.position.x
 	patrol.player.position.x = 0.0
-	for tick in range(60):
+	for tick in range(31):
+		patrol._update_air_raid(0.1)
+	check(is_instance_valid(patrol.aircraft) and patrol.aircraft.position.y > patrol.WATER_SURFACE_Y, "bomber flies above the water surface")
+	for tick in range(29):
 		patrol._update_air_raid(0.1)
 	check(is_instance_valid(patrol.aircraft) and not patrol.bombs.is_empty(), "a warned aircraft pass drops bombs")
 	if not patrol.bombs.is_empty():
