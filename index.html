@@ -2,9 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#061719">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#071315">
+  <meta name="mobile-web-app-capable" content="yes">
   <title>SSN 989 — Silent Running</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,6 +15,7 @@
     <header class="topbar">
       <a class="brand" href="./" aria-label="SSN 989 home"><span class="brand-mark">◈</span> SSN<span>989</span></a>
       <div class="top-right"><span class="status-dot"></span> ARCADE SIMULATION <span class="top-divider"></span> 01 / NORTH ATLANTIC</div>
+      <button id="install" class="install-button" type="button" hidden>INSTALL APP <span>↧</span></button>
     </header>
 
     <section class="intro">
@@ -33,6 +37,10 @@
       <div class="viewport">
         <canvas id="game" width="960" height="540" aria-label="Side-scrolling submarine combat"></canvas>
         <div class="canvas-top"><span>◉ &nbsp; NORTH ATLANTIC</span><span id="depth">DEPTH &nbsp; 180 M</span></div>
+        <div class="touch-controls" aria-label="Touch controls">
+          <div class="touch-direction"><button data-key="ArrowUp" aria-label="Move up">↑</button><div><button data-key="ArrowLeft" aria-label="Move left">←</button><button data-key="ArrowDown" aria-label="Move down">↓</button><button data-key="ArrowRight" aria-label="Move right">→</button></div></div>
+          <button data-key="Space" class="touch-fire" aria-label="Fire torpedo">FIRE<br>◎</button>
+        </div>
         <div class="overlay" id="overlay">
           <div class="overlay-content">
             <div class="overlay-kicker"><span></span> THE OCEAN IS YOUR BATTLEFIELD</div>
@@ -68,10 +76,6 @@
         </div>
       </div>
     </section>
-    <div class="touch-controls" aria-label="Touch controls">
-      <div class="touch-direction"><button data-key="ArrowUp" aria-label="Move up">↑</button><div><button data-key="ArrowLeft" aria-label="Move left">←</button><button data-key="ArrowDown" aria-label="Move down">↓</button><button data-key="ArrowRight" aria-label="Move right">→</button></div></div>
-      <button data-key="Space" class="touch-fire">FIRE<br>◎</button>
-    </div>
     <footer><span>SSN 989 <i> / </i> AN ARCADE EXPERIENCE</span><span>BUILT FOR THE DEEP &nbsp; ◈</span></footer>
   </main>
   <script type="module" src="game.js"></script>
