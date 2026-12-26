@@ -233,6 +233,26 @@ window.addEventListener('keyup', event => keys.delete(event.code));
 window.addEventListener('blur', () => { if (state === 'playing') togglePause(); });
 ui.start.addEventListener('click', start);
 document.querySelector('#pause').addEventListener('click', togglePause);
+const installButton = document.querySelector('#install');
+let installPrompt;
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  installPrompt = event;
+  installButton.hidden = false;
+});
+installButton.addEventListener('click', async () => {
+  if (!installPrompt) return;
+  await installPrompt.prompt();
+  installPrompt = null;
+  installButton.hidden = true;
+});
+window.addEventListener('appinstalled', () => {
+  installPrompt = null;
+  installButton.hidden = true;
+});
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}
 document.querySelectorAll('[data-key]').forEach(button => {
   const key = button.dataset.key;
   button.addEventListener('pointerdown', event => {

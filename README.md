@@ -14,8 +14,15 @@ python3 -m http.server 8000
 
 Open <http://localhost:8000>. Move with WASD or the arrow keys, hold Space
 to fire, and press P or use the pause button to pause and resume. Touch
-controls are available on touch devices. Your patrol ends when your hull
-integrity reaches zero.
+controls are overlaid on the game for touch devices. Your patrol ends when
+your hull integrity reaches zero.
+
+### Install on Android
+
+Host the game over HTTPS, open it in Chrome on your Android device, then tap
+**Install App** if offered or select **Install app** / **Add to Home screen**
+from Chrome's menu. Launch SSN 989 from your home screen for a standalone
+experience. After the first visit, the game shell is cached for offline play.
 
 Sink 5 enemies to unlock the Skipjack class and 12 to unlock the Seawolf
 class. Each submarine has improved speed and torpedo reload time.
