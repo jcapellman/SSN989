@@ -82,6 +82,35 @@
       "ability": "SILENT RUNNING",
       "abilityDescription": "Move slowly and evade surface depth-charge searches for 6 seconds.",
       "story": "Elias begins a family tradition beneath the Atlantic. His patrol log will pass to the next generation.",
+      "ranks": [
+        "Ensign",
+        "Lieutenant Junior Grade",
+        "Lieutenant",
+        "Lieutenant Commander",
+        "Commander"
+      ],
+      "cutscenes": {
+        "intro": [
+          {
+            "title": "ATLANTIC, 1939",
+            "text": "War has come to the sea lanes. Elias Morgan takes command of USS Sargo and opens a patrol log for his family."
+          },
+          {
+            "title": "THE FIRST ENTRY",
+            "text": "Convoys, mines and U-boats lie ahead. Every ship that reaches port is a promise kept."
+          }
+        ],
+        "outro": [
+          {
+            "title": "PACIFIC, 1945",
+            "text": "The last U-boat is gone and the convoys sail free. Commander Elias Morgan closes his log."
+          },
+          {
+            "title": "“BRING YOUR CREW HOME.”",
+            "text": "He leaves the final line for his son. The silence beneath the waves is only beginning."
+          }
+        ]
+      },
       "missions": [
         "Guard a convoy through contested Atlantic waters.",
         "Clear mines blocking the fleet’s coastal approach.",
@@ -166,6 +195,35 @@
       "ability": "BURST SPEED",
       "abilityDescription": "Move faster for 4 seconds to escape or intercept.",
       "story": "Daniel inherits his father’s patrol log. Its final entry reads: “Bring your crew home.” He serves as the submarine fleet enters the nuclear age.",
+      "ranks": [
+        "Lieutenant",
+        "Lieutenant Commander",
+        "Commander",
+        "Captain",
+        "Rear Admiral"
+      ],
+      "cutscenes": {
+        "intro": [
+          {
+            "title": "ATLANTIC, 1947",
+            "text": "Daniel Morgan inherits his father’s log. The war is over, but a colder one has begun."
+          },
+          {
+            "title": "THE NUCLEAR AGE",
+            "text": "New boats, silent hunters and rivals who never fire a shot. Listen first."
+          }
+        ],
+        "outro": [
+          {
+            "title": "BERLIN, 1989",
+            "text": "The wall falls. Captain Daniel Morgan surfaces into a world that no longer needs his silence."
+          },
+          {
+            "title": "A NEW CENTURY",
+            "text": "He gives the log to his daughter: “Listen before you strike.”"
+          }
+        ]
+      },
       "missions": [
         "Escort a research convoy through Arctic patrol lines.",
         "Open a safe channel through a newly discovered minefield.",
@@ -250,6 +308,35 @@
       "ability": "TOWED ARRAY",
       "abilityDescription": "Reveal mines and mark hidden hunters for 8 seconds.",
       "story": "Maya carries the family log into a new century. Daniel’s note reads: “Listen before you strike.”",
+      "ranks": [
+        "Lieutenant Commander",
+        "Commander",
+        "Captain",
+        "Rear Admiral",
+        "Vice Admiral"
+      ],
+      "cutscenes": {
+        "intro": [
+          {
+            "title": "OPEN OCEAN, 1998",
+            "text": "Maya Morgan takes the watch aboard a Seawolf-class boat. Her father’s note rides in her pocket."
+          },
+          {
+            "title": "QUIET WATERS",
+            "text": "Sensors reach farther than ever, and so do the threats. Patience is her sharpest weapon."
+          }
+        ],
+        "outro": [
+          {
+            "title": "2022",
+            "text": "Maya’s final patrol ends in quiet. Behind the new sonar screens, something unmanned is learning."
+          },
+          {
+            "title": "THE LOG PASSES ON",
+            "text": "She hands the family log to her child: “Technology changes. The duty does not.”"
+          }
+        ]
+      },
       "missions": [
         "Protect a scientific convoy from a modern submarine threat.",
         "Use advanced sensors to clear a coastal mine barrier.",
@@ -330,6 +417,35 @@
       "ability": "DRONE DECOY",
       "abilityDescription": "Steer a decoy with movement controls for 8 seconds; your submarine holds position.",
       "story": "Avery inherits Maya’s log, marked: “Technology changes. The duty does not.” Autonomous threats now spread across the ocean.",
+      "ranks": [
+        "Commander",
+        "Captain",
+        "Rear Admiral",
+        "Vice Admiral",
+        "Admiral"
+      ],
+      "cutscenes": {
+        "intro": [
+          {
+            "title": "DEEP BASIN, 2045",
+            "text": "Avery Morgan commands the Orca flights as autonomous hunters spread across the ocean."
+          },
+          {
+            "title": "FOUR GENERATIONS",
+            "text": "The log holds eighty years of watches. Avery writes the next page."
+          }
+        ],
+        "outro": [
+          {
+            "title": "THE ABYSS, 2052",
+            "text": "The Wraith fleet falls silent as SSN 989 Abyssal rises on a final Quantum Pulse."
+          },
+          {
+            "title": "SILENT RUNNING",
+            "text": "Avery closes the log. The Morgan watch continues beneath the waves."
+          }
+        ]
+      },
       "missions": [
         "Shield an autonomous convoy from hostile underwater craft.",
         "Clear a remotely deployed coastal minefield.",
@@ -344,6 +460,13 @@
     "deep",
     "volcanic"
   ],
+  "medals": {
+    "victory": "Patrol Commendation",
+    "unscathed": "Untouched Hull",
+    "protector": "Convoy Guardian",
+    "hunter": "Flagship Hunter",
+    "collector": "Recovery Medal"
+  },
   "profiles": {
     "SARGO CLASS": {
       "family": "fleet",

@@ -6,14 +6,10 @@ on:
     paths:
       - ".github/workflows/android-apk.yml"
       - "godot/**"
-      - "*.js"
-      - "package.json"
   pull_request:
     paths:
       - ".github/workflows/android-apk.yml"
       - "godot/**"
-      - "*.js"
-      - "package.json"
 
 permissions:
   contents: read
@@ -35,14 +31,6 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: "22"
-
-      - name: Run browser and archive tests
-        run: npm test
 
       - name: Set up Java
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
