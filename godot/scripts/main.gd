@@ -13,7 +13,10 @@ const MISSION_TITLES := {
 }
 const BASE_PLAYER_SPEED := 210.0
 const BASE_RELOAD := 0.65
-const MISSION_PRESSURE := 0.04
+const MISSION_PRESSURE := 0.025
+const DAMAGE_SCALE := 0.65
+const ENEMY_FIRE_SCALE := 1.4
+const SPAWN_SCALE := 1.25
 const UPGRADES := {"hull": "less damage", "torpedo": "more damage"}
 const MAX_UPGRADE := 3
 const UPGRADE_COST := 100
@@ -286,6 +289,9 @@ func show_archive(campaign_index: int = 0) -> void:
 				continue
 			var vessel: Dictionary = stage[role]
 			list.add_child(_label("%s: %s — %s" % [role.to_upper(), vessel["name"], vessel["detail"]], 18))
+			if role == "player" and fleet["handling"].has(vessel["name"]):
+				var feel: Dictionary = fleet["handling"][vessel["name"]]
+				list.add_child(_label("Handling: %s  Armor x%.2f  Torpedoes %d  Speed %d" % [feel["feel"], feel["durability"], feel["ammo"], stage["speed"]], 16))
 			var view_model := _button("VIEW 3D MODEL", show_vessel.bind(campaign_index, vessel, role != "player"))
 			view_model.custom_minimum_size = Vector2(220, 48)
 			view_model.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -502,6 +508,15 @@ func _launch_patrol() -> void:
 	patrol.goal = int(campaign["goals"][mission_id])
 	patrol.goal_time = float(campaign["goals"]["escort"])
 	patrol.speed_scale = float(stage["speed"]) / BASE_PLAYER_SPEED
+	var handling: Dictionary = fleet["handling"].get(patrol.player_class, {})
+	patrol.durability = float(handling.get("durability", 1.0))
+	patrol.torpedo_capacity = int(handling.get("ammo", 24))
+	patrol.torpedo_ammo = patrol.torpedo_capacity
+	patrol.torpedo_speed = float(handling.get("torpedoSpeed", 1.0))
+	patrol.agility = float(handling.get("agility", 0.0))
+	patrol.damage_scale = DAMAGE_SCALE
+	patrol.enemy_fire_scale = ENEMY_FIRE_SCALE
+	patrol.spawn_scale = SPAWN_SCALE
 	patrol.reload_time = patrol.TORPEDO_RELOAD * float(stage["reload"]) / BASE_RELOAD
 	patrol.enemy_speed_scale = 1.0 + MISSION_PRESSURE * (selected_campaign * fleet["missionIds"].size() + selected_mission)
 	patrol.torpedo_bonus = upgrades["torpedo"]

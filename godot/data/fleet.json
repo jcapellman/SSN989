@@ -467,6 +467,23 @@
     "hunter": "Flagship Hunter",
     "collector": "Recovery Medal"
   },
+  "handling": {
+    "SARGO CLASS": {"durability": 1.0, "ammo": 20, "torpedoSpeed": 0.9, "agility": 4.5, "feel": "Slow and fragile; a pre-war design."},
+    "GATO CLASS": {"durability": 1.05, "ammo": 22, "torpedoSpeed": 0.95, "agility": 5.0, "feel": "Steady and forgiving."},
+    "BALAO CLASS": {"durability": 1.15, "ammo": 24, "torpedoSpeed": 1.0, "agility": 5.5, "feel": "Deeper hull and a better torpedo room."},
+    "TENCH CLASS": {"durability": 1.2, "ammo": 26, "torpedoSpeed": 1.05, "agility": 6.0, "feel": "The best of the diesel boats."},
+    "NAUTILUS": {"durability": 1.35, "ammo": 24, "torpedoSpeed": 1.1, "agility": 4.0, "feel": "Fast and tough, but heavy to turn."},
+    "STURGEON CLASS": {"durability": 1.45, "ammo": 24, "torpedoSpeed": 1.2, "agility": 6.5, "feel": "Quiet and responsive."},
+    "LOS ANGELES CLASS": {"durability": 1.55, "ammo": 26, "torpedoSpeed": 1.3, "agility": 7.0, "feel": "Fast, large magazine."},
+    "SEAWOLF CLASS": {"durability": 1.8, "ammo": 30, "torpedoSpeed": 1.4, "agility": 7.0, "feel": "Heavily armed and very tough."},
+    "VIRGINIA CLASS": {"durability": 1.7, "ammo": 28, "torpedoSpeed": 1.4, "agility": 8.5, "feel": "Agile all-rounder."},
+    "VIRGINIA BLOCK III": {"durability": 1.8, "ammo": 30, "torpedoSpeed": 1.45, "agility": 9.0, "feel": "Agile with faster weapons."},
+    "VIRGINIA BLOCK IV": {"durability": 1.9, "ammo": 32, "torpedoSpeed": 1.5, "agility": 9.5, "feel": "The most refined conventional boat."},
+    "ORCA FLIGHT I": {"durability": 2.0, "ammo": 32, "torpedoSpeed": 1.5, "agility": 10.0, "feel": "Light, quick and responsive."},
+    "ORCA FLIGHT II": {"durability": 2.1, "ammo": 34, "torpedoSpeed": 1.55, "agility": 10.5, "feel": "Faster and sturdier."},
+    "ORCA FLIGHT III": {"durability": 2.2, "ammo": 36, "torpedoSpeed": 1.6, "agility": 11.0, "feel": "Near-instant handling."},
+    "SSN 989 ABYSSAL": {"durability": 2.6, "ammo": 40, "torpedoSpeed": 1.7, "agility": 12.0, "feel": "The prototype: fastest, toughest, deepest magazine."}
+  },
   "profiles": {
     "SARGO CLASS": {
       "family": "fleet",

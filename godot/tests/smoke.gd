@@ -191,6 +191,7 @@ func _run() -> void:
 	main.screen.find_children("*", "Button", false, false)[0].pressed.emit()
 	await process_frame
 	var patrol = main.screen
+	_baseline(patrol)
 	patrol.set_process(false)
 	await process_frame
 	var viewport_rect := root.get_visible_rect()
@@ -433,12 +434,14 @@ func _run() -> void:
 	main.start_patrol()
 	await process_frame
 	patrol = main.screen
+	_baseline(patrol)
 	patrol.set_process(false)
 	patrol.convoy = 0
 	patrol._process(0.01)
 	check(patrol.ended and main.victories == 1, "convoy loss ends the patrol without a victory")
 	main.start_patrol()
 	patrol = main.screen
+	_baseline(patrol)
 	patrol.set_process(false)
 	await process_frame
 	patrol._alert_aircraft()
@@ -479,6 +482,7 @@ func _run() -> void:
 	check(not is_instance_valid(departing_audio), "departing aircraft cleans up its engine audio")
 	main.start_patrol()
 	patrol = main.screen
+	_baseline(patrol)
 	patrol.set_process(false)
 	await process_frame
 	var combat_events: Array[String] = []
@@ -557,6 +561,7 @@ func _run() -> void:
 	check(not is_instance_valid(player_shot) and not is_instance_valid(hostile_shot), "expired torpedoes clean up their sounds and wakes")
 	main.start_patrol()
 	patrol = main.screen
+	_baseline(patrol)
 	patrol.set_process(false)
 	await process_frame
 	patrol.rng.seed = 1234
@@ -616,13 +621,25 @@ func _run() -> void:
 func _buttons(main: Node, text: String) -> Array:
 	return main.screen.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text == text)
 
-func _launch(main: Node, campaign_index: int, mission_index: int) -> Node:
+func _baseline(patrol: Node) -> void:
+	patrol.durability = 1.0
+	patrol.damage_scale = 1.0
+	patrol.enemy_fire_scale = 1.0
+	patrol.spawn_scale = 1.0
+	patrol.torpedo_speed = 1.0
+	patrol.agility = 0.0
+	patrol.torpedo_capacity = patrol.TORPEDO_CAPACITY
+	patrol.torpedo_ammo = patrol.TORPEDO_CAPACITY
+
+func _launch(main: Node, campaign_index: int, mission_index: int, raw: bool = false) -> Node:
 	main.selected_campaign = campaign_index
 	main.selected_mission = mission_index
 	main._launch_patrol()
 	await process_frame
 	var patrol: Node = main.screen
 	patrol.set_process(false)
+	if not raw:
+		_baseline(patrol)
 	return patrol
 
 func _test_career(main: Node) -> void:
@@ -749,6 +766,19 @@ func _test_high_detail(main: Node) -> void:
 	await process_frame
 
 func _test_extras(main: Node) -> void:
+	var first: Node = await _launch(main, 0, 0, true)
+	var first_stats := [first.durability, first.torpedo_capacity, first.agility, first.torpedo_speed, first.reload_time, first.speed_scale]
+	var last: Node = await _launch(main, 3, 3, true)
+	var last_stats := [last.durability, last.torpedo_capacity, last.agility, last.torpedo_speed, last.reload_time, last.speed_scale]
+	check(first_stats[0] < last_stats[0] and first_stats[1] < last_stats[1] and first_stats[2] < last_stats[2] and first_stats[3] < last_stats[3] and first_stats[4] > last_stats[4] and first_stats[5] < last_stats[5], "each submarine handles differently and improves along the fleet")
+	first = await _launch(main, 0, 0, true)
+	first._damage_player(20, true)
+	check(first.hull == 100 - roundi(20 * first.damage_scale / first.durability), "durability and difficulty scale incoming damage")
+	first.touch.steering = Vector2(1, 0)
+	first.set_process(true)
+	first._process(0.05)
+	first.set_process(false)
+	check(first.velocity.x > 0.0 and first.velocity.x < first.PLAYER_SUB_SPEED * first.speed_scale, "agility makes the boat accelerate rather than snap to speed")
 	await _test_high_detail(main)
 	main.credits = 0
 	main.upgrades = {"hull": 0, "torpedo": 0}
