@@ -198,35 +198,28 @@ func _run() -> void:
 		check(viewport_rect.encloses(value.get_global_rect()) and value.size.x > 0 and value.size.y > 0, "patrol readout is visible within the viewport")
 		check(value.get_global_rect().position.y > viewport_rect.size.y * 0.5 and value.get_global_rect().position.x >= 190 and value.get_global_rect().end.x <= viewport_rect.size.x - 200, "patrol readouts stay at the bottom between the touch controls")
 		check(value.get_parent().get_parent() is MarginContainer, "patrol metrics have no individual boxes")
-	var abort_button: Button = patrol.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text == "ABORT")[0]
-	var controls_center: float = (patrol.sonar_button.get_global_rect().position.x + abort_button.get_global_rect().end.x) / 2.0
-	var available_center: float = patrol.sonar_button.get_parent().get_global_rect().get_center().x
-	check(is_equal_approx(controls_center, available_center), "patrol action buttons are centered between touch controls")
-	for button in [patrol.sonar_button, patrol.ability_button, patrol.pause_button, abort_button]:
-		check(viewport_rect.encloses(button.get_global_rect()) and button.size.x >= 48 and button.size.y >= 48, "patrol action button has a visible touch target (%s in %s; status %s; readout %s)" % [button.get_global_rect(), viewport_rect, patrol.status.get_global_rect(), patrol.hud_values["time"].get_global_rect()])
+	var abort_button: Button = patrol.pause_panel.find_child("AbortButton", true, false)
+	var resume_button: Button = patrol.pause_panel.find_child("ResumeButton", true, false)
+	check(patrol.find_children("*", "Button", true, false).size() == 2 and not patrol.pause_panel.visible, "gameplay HUD has no buttons beyond the hidden pause menu")
+	patrol.toggle_pause()
+	await process_frame
+	check(viewport_rect.encloses(abort_button.get_global_rect()) and viewport_rect.encloses(resume_button.get_global_rect()), "pause menu buttons are visible")
+	for button in [resume_button, abort_button]:
+		check(button.size.x >= 48 and button.size.y >= 48, "pause button has a touch target")
 		var hud_touch := InputEventScreenTouch.new()
 		hud_touch.index = 20
 		hud_touch.pressed = true
 		hud_touch.position = button.get_global_rect().get_center()
 		patrol.touch._input(hud_touch)
-		check(patrol.touch.stick_id == -1 and not patrol.touch.firing, "pressing a HUD control does not trigger steering or fire")
-	var stick_touch := InputEventScreenTouch.new()
-	stick_touch.index = 21
-	stick_touch.pressed = true
-	stick_touch.position = Vector2(100, 550)
-	patrol.touch._input(stick_touch)
-	var extra_touch := InputEventScreenTouch.new()
-	extra_touch.index = 22
-	extra_touch.pressed = true
-	extra_touch.position = patrol.sonar_button.get_global_rect().get_center()
-	patrol.touch._input(extra_touch)
-	check(patrol.touch.stick_id == 21 and not patrol.touch.firing, "a HUD touch preserves an active steering touch")
+		check(patrol.touch.stick_id == -1 and not patrol.touch.firing, "pressing a pause button does not trigger steering or fire")
 	patrol.touch.reset_controls()
+	check(patrol.paused and patrol.pause_panel.visible and patrol.status.text == "PATROL PAUSED", "pausing shows the pause menu")
+	await _click_button(resume_button)
+	check(not patrol.paused and not patrol.pause_panel.visible, "RESUME hides the pause menu and continues")
+	patrol.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(patrol.paused and patrol.pause_panel.visible, "the back button opens the pause menu")
+	patrol.toggle_pause()
 	check(not patrol.status_panel.visible and patrol.status.text.is_empty(), "normal patrol has no instruction line")
-	await _click_button(patrol.pause_button)
-	check(patrol.paused and patrol.status_panel.visible and patrol.status.text == "PATROL PAUSED", "HUD pause button responds and shows a pause alert")
-	await _click_button(patrol.pause_button)
-	check(not patrol.paused, "HUD resume button responds to pointer input")
 	patrol.hull = 20
 	patrol._refresh_hud()
 	check(patrol.hull_bar.value == 20 and patrol.hull_fill.bg_color == Color("#ff8670"), "HUD highlights critical hull damage")
@@ -297,17 +290,6 @@ func _run() -> void:
 	patrol.fire()
 	check(patrol.torpedoes.is_empty() and patrol.torpedo_ammo == 0, "empty magazine prevents firing")
 	patrol.torpedo_ammo = 23
-	var sonar_channel: int = main.audio.next_effect
-	await _click_button(patrol.sonar_button)
-	check(patrol.sonar_timer == 7.0 and patrol.sonar_cooldown == 9.0, "sonar starts and has cooldown")
-	check(patrol.sonar_button.disabled and "9s" in patrol.sonar_button.text, "sonar HUD shows and enforces cooldown")
-	check(main.audio.effects[sonar_channel].stream == main.audio.sounds["sonar"], "sonar triggers a sound effect")
-	patrol.sonar_timer = 3.0
-	patrol.use_sonar()
-	check(patrol.sonar_timer == 3.0, "sonar cannot be reused during cooldown")
-	await _click_button(patrol.ability_button)
-	check(patrol.ability_timer == 6.0 and patrol.ability_cooldown == 18.0, "silent running starts")
-	check(patrol.ability_button.disabled and "18s" in patrol.ability_button.text, "silent-running HUD shows and enforces cooldown")
 	patrol.toggle_pause()
 	var paused_elapsed: float = patrol.elapsed
 	var paused_propeller: float = patrol.player.propellers[0].rotation.z
@@ -322,15 +304,12 @@ func _run() -> void:
 	check(patrol.suspended_particles.speed_scale == 0, "pause freezes suspended particles")
 	patrol.toggle_pause()
 	check(patrol.suspended_particles.speed_scale == 1, "resuming restarts suspended particles")
-	check(patrol.player.throttle < 1.0 and patrol.player.wakes[0].speed_scale > 0, "silent-running propulsion resumes at reduced speed")
-	patrol.charge_timer = 0.0
-	patrol._process(0.01)
-	check(patrol.charges.is_empty(), "silent running prevents new charges")
+	check(patrol.player.throttle == 1.0 and patrol.player.wakes[0].speed_scale > 0, "propulsion resumes after pausing")
 	patrol._spawn_enemy()
 	var enemy: Node3D = patrol.enemies[0]["node"]
 	check(enemy.position.x == patrol.ENEMY_SPAWN_X and enemy.position.z == 0, "enemies enter from the right on the gameplay plane")
 	patrol._update_enemies(0.0)
-	check(patrol.enemies[0]["marker"].visible, "sonar reveals enemy label")
+	check(not patrol.enemies[0]["marker"].visible, "regular enemies have no floating label")
 	enemy.position = patrol.player.position + Vector3(10, 2, 0)
 	patrol.fire()
 	check(patrol.torpedoes.size() == 1 and not patrol.torpedoes[0].has("target"), "WWII torpedoes have no homing target")
@@ -678,10 +657,7 @@ func _test_career(main: Node) -> void:
 	mines.fire()
 	mines.torpedoes[0]["node"].position = mines.mines[0]["node"].position - Vector3(0.5, 0, 0)
 	mines._update_mines(0.0)
-	check(mines.mines_cleared == 0 and not mines.mines[0]["node"].visible, "mines stay hidden and untouched until sonar reveals them")
-	mines.sonar_timer = 7.0
-	mines._update_mines(0.0)
-	check(mines.mines_cleared == 1 and mines.mines.is_empty(), "a torpedo clears a mine revealed by sonar")
+	check(mines.mines_cleared == 1 and mines.mines.is_empty(), "a torpedo clears a visible mine")
 	mines._spawn_mine()
 	mines.mines[0]["node"].position = mines.player.position
 	mines._update_mines(0.0)
@@ -738,65 +714,16 @@ func _test_career(main: Node) -> void:
 	await _test_extras(main)
 
 func _test_extras(main: Node) -> void:
-	var kinds := {"ww2": "silent", "coldwar": "burst", "modern": "array", "future": "drone"}
-	for index in range(4):
-		var patrol: Node = await _launch(main, index, 0)
-		check(patrol.ability_kind == kinds[main.fleet["campaigns"][index]["id"]], "each era has its own special ability")
-	var final_patrol: Node = await _launch(main, 3, 3)
-	check(final_patrol.ability_kind == "pulse" and "QUANTUM" in final_patrol.ability_name, "the SSN 989 carries the Quantum Pulse")
-
-	var burst: Node = await _launch(main, 1, 0)
-	burst.use_ability()
-	check(burst.ability_timer == 4.0 and burst._ability_speed() == 1.7, "burst speed boosts the Cold War submarine")
-	var modern: Node = await _launch(main, 2, 1)
-	modern.use_ability()
-	modern._spawn_mine()
-	modern._update_mines(0.0)
-	check(modern.mines[0]["node"].visible, "the towed array reveals mines")
-	modern._spawn_enemy()
-	modern._update_enemies(0.0)
-	check(modern.enemies[0]["marker"].visible, "the towed array marks hostiles")
-
-	var future: Node = await _launch(main, 3, 0)
-	future.use_ability()
-	var start_x: float = future.player.position.x
-	future.drone.position.x = 0.0
-	future._spawn_charge()
-	future.charges[0].position = future.drone.position + Vector3(0.2, 0.5, 0)
-	future._update_charges(0.1)
-	check(future.charges.is_empty() and not is_instance_valid(future.drone) and future.player.position.x == start_x, "the drone decoy draws off a depth charge and ends")
-
-	var pulse: Node = await _launch(main, 3, 3)
-	pulse.use_ability()
-	pulse._spawn_charge()
-	pulse.charges[0].position = pulse.player.position + Vector3(2, 0, 0)
-	pulse._spawn_enemy()
-	pulse.enemies[0]["node"].position = pulse.player.position + Vector3(3, 0, 0)
-	pulse.enemies[0]["health"] = 3
-	pulse._update_pulse(0.5)
-	check(pulse.charges.is_empty() and pulse.kills == 1, "the Quantum Pulse destroys charges and damages hostiles")
-
-	var decoy: Node = await _launch(main, 0, 0)
-	decoy.deploy_decoy()
-	decoy._spawn_charge()
-	decoy.charges[0].position = decoy.decoys[0]["node"].position + Vector3(0.2, 0.5, 0)
-	decoy._update_charges(0.1)
-	check(decoy.decoy_spares == 2 and decoy.charges.is_empty(), "decoys intercept depth charges")
-	decoy.toggle_tube()
-	decoy.fire()
-	check(decoy.torpedoes[0]["damage"] == 3 and decoy.fire_timer > decoy.reload_time * 2.0, "heavy torpedoes hit harder and reload slower")
-
 	main.credits = 0
-	main.upgrades = {"hull": 0, "sonar": 0, "torpedo": 0}
+	main.upgrades = {"hull": 0, "torpedo": 0}
 	main.buy_upgrade("hull")
 	check(main.upgrades["hull"] == 0, "refits need credits")
 	main.credits = 500
 	main.buy_upgrade("hull")
-	main.buy_upgrade("sonar")
 	main.buy_upgrade("torpedo")
-	check(main.credits == 200 and main.upgrades["hull"] == 1 and main.upgrades["torpedo"] == 1, "refits spend credits")
+	check(main.credits == 300 and main.upgrades["hull"] == 1 and main.upgrades["torpedo"] == 1, "refits spend credits")
 	var refit: Node = await _launch(main, 0, 0)
-	check(refit.armor == 1 and refit.torpedo_bonus == 1 and refit.sonar_cooldown_time == 7.5, "refits apply to the patrol")
+	check(refit.armor == 1 and refit.torpedo_bonus == 1, "refits apply to the patrol")
 	refit._damage_player(20)
 	check(refit.hull == 83 and refit.damage_taken == 17, "hull refit reduces damage")
 	refit.kills = 4
@@ -819,7 +746,7 @@ func _test_extras(main: Node) -> void:
 	check(save.load(main.save_path) == OK and save.get_value("career", "credits") == 220 and save.get_value("service", "medals").has("ww2/victory"), "credits and medals persist")
 	main.credits = 0
 	main.medals.clear()
-	main.upgrades = {"hull": 0, "sonar": 0, "torpedo": 0}
+	main.upgrades = {"hull": 0, "torpedo": 0}
 	main._load_progress()
 	check(main.credits == 220 and main.medals.has("ww2/unscathed") and main.upgrades["hull"] == 1, "credits, medals, and refits load from the save")
 	main.show_record()

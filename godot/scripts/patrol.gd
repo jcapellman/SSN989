@@ -38,24 +38,7 @@ const MINE_SPARES := 3
 const MINE_SPEED := 2.0
 const BOSS_HEALTH := 5
 const BOSS_LABEL := "FLAGSHIP"
-const HEAVY_SPEED := 0.64
-const HEAVY_DAMAGE := 3
-const HEAVY_RELOAD := 2.4
-const DECOY_SPARES := 3
-const DECOY_LIFE := 6.0
-const DECOY_PULL := 3.0
-const DRONE_SPEED := 4.0
-const PULSE_DURATION := 1.2
-const PULSE_SPEED := 10.0
-const PULSE_DAMAGE := 3
 const ARMOR_STEP := 3
-const ABILITY_KINDS := {
-	"silent": {"duration": 6.0, "cooldown": 18.0},
-	"burst": {"duration": 4.0, "cooldown": 16.0},
-	"array": {"duration": 8.0, "cooldown": 22.0},
-	"drone": {"duration": 8.0, "cooldown": 22.0},
-	"pulse": {"duration": PULSE_DURATION, "cooldown": 24.0}
-}
 
 var player: SUBMARINE
 var camera: Camera3D
@@ -65,11 +48,7 @@ var hull_bar: ProgressBar
 var hull_fill: StyleBoxFlat
 var status: Label
 var status_panel: PanelContainer
-var sonar_button: Button
-var ability_button: Button
-var decoy_button: Button
-var tube_button: Button
-var pause_button: Button
+var pause_panel: Control
 var enemies: Array[Dictionary] = []
 var torpedoes: Array[Dictionary] = []
 var charges: Array[Node3D] = []
@@ -104,23 +83,9 @@ var bomber_level := 0.7
 var bomber_audio: AudioStreamPlayer3D
 var torpedo_stream: AudioStreamWAV
 var effects_level := 0.7
-var sonar_timer := 0.0
-var sonar_cooldown := 0.0
-var ability_timer := 0.0
-var ability_cooldown := 0.0
-var ability_kind := "silent"
-var ability_name := "SILENT RUNNING"
-var sonar_cooldown_time := 9.0
 var torpedo_bonus := 0
 var armor := 0
 var damage_taken := 0
-var heavy_tube := false
-var decoys: Array[Dictionary] = []
-var decoy_spares := DECOY_SPARES
-var drone: Node3D
-var pulse: Node3D
-var pulse_age := 0.0
-var pulse_hit: Array = []
 var invulnerable := 0.0
 var ended := false
 var paused := false
@@ -268,45 +233,42 @@ func _create_hud() -> void:
 	layout.add_child(readouts)
 	for item in [["TIME", "time"], ["HULL", "hull"], ["CONVOY", "convoy"], ["TORPEDOES", "torpedoes"], ["SUNK", "kills"], ["SCORE", "score"]]:
 		readouts.add_child(_readout(item[0], item[1]))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	layout.add_child(row)
-	sonar_button = Button.new()
-	sonar_button.custom_minimum_size = Vector2(150, 52)
-	_style_hud_button(sonar_button)
-	sonar_button.pressed.connect(use_sonar)
-	row.add_child(sonar_button)
-	ability_button = Button.new()
-	ability_button.custom_minimum_size = Vector2(210, 52)
-	_style_hud_button(ability_button)
-	ability_button.pressed.connect(use_ability)
-	row.add_child(ability_button)
-	decoy_button = Button.new()
-	decoy_button.custom_minimum_size = Vector2(120, 52)
-	_style_hud_button(decoy_button)
-	decoy_button.pressed.connect(deploy_decoy)
-	row.add_child(decoy_button)
-	tube_button = Button.new()
-	tube_button.custom_minimum_size = Vector2(130, 52)
-	_style_hud_button(tube_button)
-	tube_button.pressed.connect(toggle_tube)
-	row.add_child(tube_button)
-	pause_button = Button.new()
-	pause_button.text = "PAUSE"
-	pause_button.custom_minimum_size = Vector2(100, 52)
-	_style_hud_button(pause_button)
-	pause_button.pressed.connect(toggle_pause)
-	row.add_child(pause_button)
-	var exit_button := Button.new()
-	exit_button.text = "ABORT"
-	exit_button.custom_minimum_size = Vector2(90, 52)
-	_style_hud_button(exit_button)
-	exit_button.pressed.connect(func() -> void: _finish(false, "Patrol aborted."))
-	row.add_child(exit_button)
-	for button in [sonar_button, ability_button, decoy_button, tube_button, pause_button, exit_button]:
-		touch.reserve_control(button)
+	_create_pause_panel(root)
 	_refresh_hud()
+
+func _create_pause_panel(root: Control) -> void:
+	pause_panel = ColorRect.new()
+	(pause_panel as ColorRect).color = Color(0.0, 0.05, 0.08, 0.72)
+	pause_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pause_panel.visible = false
+	root.add_child(pause_panel)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pause_panel.add_child(center)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	center.add_child(box)
+	var title := Label.new()
+	title.text = "PATROL PAUSED"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 32)
+	box.add_child(title)
+	var resume_button := Button.new()
+	resume_button.name = "ResumeButton"
+	resume_button.text = "RESUME"
+	resume_button.custom_minimum_size = Vector2(260, 60)
+	_style_hud_button(resume_button)
+	resume_button.pressed.connect(toggle_pause)
+	box.add_child(resume_button)
+	var abort_button := Button.new()
+	abort_button.name = "AbortButton"
+	abort_button.text = "ABORT"
+	abort_button.custom_minimum_size = Vector2(260, 60)
+	_style_hud_button(abort_button)
+	abort_button.pressed.connect(func() -> void: _finish(false, "Patrol aborted."))
+	box.add_child(abort_button)
+	touch.reserve_control(resume_button)
+	touch.reserve_control(abort_button)
 
 func _hud_style(background: Color, border: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -399,12 +361,6 @@ func _process(delta: float) -> void:
 	enemy_timer -= delta
 	charge_timer -= delta
 	fire_timer -= delta
-	sonar_timer = maxf(0, sonar_timer - delta)
-	sonar_cooldown = maxf(0, sonar_cooldown - delta)
-	ability_timer = maxf(0, ability_timer - delta)
-	ability_cooldown = maxf(0, ability_cooldown - delta)
-	if ability_timer <= 0.0 and is_instance_valid(drone):
-		_end_drone()
 	invulnerable = maxf(0, invulnerable - delta)
 	var direction := Vector2(
 		float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
@@ -413,14 +369,10 @@ func _process(delta: float) -> void:
 	if touch.steering.length() > direction.length():
 		direction = touch.steering
 	direction = direction.limit_length(1.0)
-	var speed := PLAYER_SUB_SPEED * speed_scale * _ability_speed()
-	player.set_propulsion(_propulsion())
-	if is_instance_valid(drone):
-		drone.position.x = clampf(drone.position.x + direction.x * DRONE_SPEED * delta, -16.0, 20.0)
-		drone.position.y = clampf(drone.position.y - direction.y * DRONE_SPEED * delta, -9.0, 8.0)
-	else:
-		player.position.x = clampf(player.position.x + direction.x * speed * delta, -16.0, 8.0)
-		player.position.y = clampf(player.position.y - direction.y * speed * delta, -7.0, 6.0)
+	var speed := PLAYER_SUB_SPEED * speed_scale
+	player.set_propulsion(1.0)
+	player.position.x = clampf(player.position.x + direction.x * speed * delta, -16.0, 8.0)
+	player.position.y = clampf(player.position.y - direction.y * speed * delta, -7.0, 6.0)
 	for rock in seabed:
 		rock.position.x -= 2.0 * delta
 		if rock.position.x < -SCENERY_SPAN / 2.0:
@@ -435,10 +387,8 @@ func _process(delta: float) -> void:
 				_spawn_enemy()
 		enemy_timer = ENEMY_INTERVALS[mission]
 	_update_mission_objects(delta)
-	_update_decoys(delta)
-	_update_pulse(delta)
 	if charge_timer <= 0.0:
-		if not (ability_kind == "silent" and ability_timer > 0.0) and charges.size() < CHARGE_LIMIT and absf(surface_ship.position.x + CHARGE_STERN_X) < half_width:
+		if charges.size() < CHARGE_LIMIT and absf(surface_ship.position.x + CHARGE_STERN_X) < half_width:
 			_spawn_charge()
 			charge_timer = 7.0
 		else:
@@ -468,21 +418,13 @@ func _process(delta: float) -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_Q:
-			use_sonar()
-		elif event.keycode == KEY_F:
-			use_ability()
-		elif event.keycode == KEY_E:
-			deploy_decoy()
-		elif event.keycode == KEY_T:
-			toggle_tube()
-		elif event.keycode == KEY_P:
-			toggle_pause()
-		elif event.keycode == KEY_ESCAPE:
+		if event.keycode == KEY_P or event.keycode == KEY_ESCAPE:
 			toggle_pause()
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_PAUSED and not ended and not paused and is_instance_valid(pause_button):
+	if what == NOTIFICATION_APPLICATION_PAUSED and not ended and not paused and is_instance_valid(pause_panel):
+		toggle_pause()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and not ended:
 		toggle_pause()
 
 func toggle_pause() -> void:
@@ -490,11 +432,11 @@ func toggle_pause() -> void:
 		return
 	paused = not paused
 	touch.reset_controls()
-	pause_button.text = "RESUME" if paused else "PAUSE"
+	pause_panel.visible = paused
 	suspended_particles.speed_scale = 0.0 if paused else 1.0
 	if is_instance_valid(bomber_audio):
 		bomber_audio.stream_paused = paused
-	player.set_propulsion(_propulsion(), paused)
+	player.set_propulsion(1.0, paused)
 	for enemy in enemies:
 		var boat := enemy["node"] as SUBMARINE
 		boat.set_propulsion(1.0, paused)
@@ -553,111 +495,20 @@ func fire() -> void:
 	var projectile: Node3D = MODELS.torpedo()
 	projectile.position = player.position + Vector3(4.5, 0, 0)
 	projectile.rotation.y = -PI / 2.0
-	if heavy_tube:
-		projectile.scale *= 1.5
 	add_child(projectile)
 	_start_torpedo_sound(projectile)
-	torpedoes.append({"node": projectile, "life": 4.0 if not heavy_tube else 6.0, "damage": (HEAVY_DAMAGE if heavy_tube else 1) + torpedo_bonus, "speed": HEAVY_SPEED if heavy_tube else 1.0})
+	torpedoes.append({"node": projectile, "life": 4.0, "damage": 1 + torpedo_bonus, "speed": 1.0})
 	torpedo_ammo -= 1
-	fire_timer = reload_time * (HEAVY_RELOAD if heavy_tube else 1.0)
+	fire_timer = reload_time
 	feedback.emit("fire")
 	_refresh_hud()
-
-func use_sonar() -> void:
-	if ended or paused or sonar_cooldown > 0:
-		return
-	sonar_timer = 7.0
-	sonar_cooldown = sonar_cooldown_time
-	feedback.emit("sonar")
-	_refresh_hud()
-
-func _ability_speed() -> float:
-	if ability_timer <= 0.0:
-		return 1.0
-	return 0.5 if ability_kind == "silent" else (1.7 if ability_kind == "burst" else 1.0)
-
-func _propulsion() -> float:
-	if ability_timer > 0.0 and ability_kind == "silent":
-		return 0.35
-	return 1.3 if ability_timer > 0.0 and ability_kind == "burst" else 1.0
-
-func use_ability() -> void:
-	if ended or paused or ability_cooldown > 0:
-		return
-	var config: Dictionary = ABILITY_KINDS[ability_kind]
-	ability_timer = config["duration"]
-	ability_cooldown = config["cooldown"]
-	if ability_kind == "drone":
-		drone = MODELS.part(self, SphereMesh.new(), player.position, Color("#91e4dd"))
-		drone.scale = Vector3.ONE * 0.7
-		drone.material_override.emission_enabled = true
-		drone.material_override.emission = Color("#58d8d0")
-	elif ability_kind == "pulse":
-		pulse = MODELS.part(self, TorusMesh.new(), player.position, Color("#91e4dd"), Vector3(PI / 2.0, 0, 0))
-		(pulse.mesh as TorusMesh).inner_radius = 0.92
-		(pulse.mesh as TorusMesh).outer_radius = 1.0
-		pulse.material_override.emission_enabled = true
-		pulse.material_override.emission = Color("#58d8d0")
-		pulse.set_meta("origin", player.position)
-		pulse_age = 0.0
-		pulse_hit.clear()
-	feedback.emit("sonar")
-	_refresh_hud()
-
-func _end_drone() -> void:
-	drone.queue_free()
-	drone = null
-
-func deploy_decoy() -> void:
-	if ended or paused or decoy_spares <= 0:
-		return
-	decoy_spares -= 1
-	var node := MODELS.part(self, SphereMesh.new(), player.position, Color("#eab985"))
-	node.scale = Vector3.ONE * 0.5
-	decoys.append({"node": node, "life": DECOY_LIFE})
-	feedback.emit("sonar")
-	_refresh_hud()
-
-func toggle_tube() -> void:
-	if ended or paused:
-		return
-	heavy_tube = not heavy_tube
-	_refresh_hud()
-
-func _update_decoys(delta: float) -> void:
-	for index in range(decoys.size() - 1, -1, -1):
-		decoys[index]["life"] -= delta
-		if decoys[index]["life"] <= 0:
-			decoys[index]["node"].queue_free()
-			decoys.remove_at(index)
-
-func _update_pulse(delta: float) -> void:
-	if not is_instance_valid(pulse):
-		return
-	pulse_age += delta
-	var radius := PULSE_SPEED * pulse_age
-	pulse.scale = Vector3.ONE * maxf(radius, 0.01)
-	var origin: Vector3 = pulse.get_meta("origin")
-	for index in range(charges.size() - 1, -1, -1):
-		if charges[index].position.distance_to(origin) <= radius:
-			_spawn_explosion(charges[index].position, 0.5, 0.5)
-			charges[index].queue_free()
-			charges.remove_at(index)
-	for index in range(enemies.size() - 1, -1, -1):
-		var node: Node3D = enemies[index]["node"]
-		if not pulse_hit.has(node) and node.position.distance_to(origin) <= radius:
-			pulse_hit.append(node)
-			_hit_enemy(index, PULSE_DAMAGE)
-	if pulse_age >= PULSE_DURATION:
-		pulse.queue_free()
-		pulse = null
 
 func _update_enemies(delta: float) -> void:
 	for index in range(enemies.size() - 1, -1, -1):
 		var enemy: Dictionary = enemies[index]
 		var node: Node3D = enemy["node"]
 		var marker: Label3D = enemy["marker"]
-		marker.visible = sonar_timer > 0 or (ability_kind == "array" and ability_timer > 0)
+		marker.visible = enemy["boss"]
 		node.position.x -= ENEMY_SUB_SPEED * enemy_speed_scale * delta
 		enemy["fire_timer"] -= delta
 		if enemy["fire_timer"] <= 0.0 and node.position.x < 19.0 and node.position.x > player.position.x + ENEMY_MIN_FIRING_DISTANCE and enemy_torpedoes.size() < ENEMY_TORPEDO_LIMIT:
@@ -791,17 +642,6 @@ func _update_charges(delta: float) -> void:
 		charge.position.y -= 3.5 * delta
 		var floor_y := _seabed_height(charge.position.x)
 		var closest_y := clampf(player.position.y, charge.position.y, previous_y)
-		var lure: Node3D = drone if is_instance_valid(drone) else (decoys[-1]["node"] if not decoys.is_empty() else null)
-		if lure != null:
-			charge.position.x += clampf(lure.position.x - charge.position.x, -DECOY_PULL * delta, DECOY_PULL * delta)
-			if charge.position.distance_to(lure.position) < 1.0:
-				_spawn_explosion(charge.position, 0.5, 0.5)
-				charge.queue_free()
-				charges.remove_at(index)
-				if lure == drone:
-					ability_timer = 0.0
-					_end_drone()
-				continue
 		var hit_player := Vector2(charge.position.x - player.position.x, closest_y - player.position.y).length() < 1.5 and closest_y >= floor_y
 		if hit_player or charge.position.y <= floor_y:
 			charge.position.y = closest_y if hit_player else floor_y
@@ -970,11 +810,10 @@ func _update_mines(delta: float) -> void:
 		var node: Node3D = mines[index]["node"]
 		node.position.x -= MINE_SPEED * delta
 		node.rotation.z += delta
-		node.visible = sonar_timer > 0 or (era == "modern" and ability_kind == "array" and ability_timer > 0)
 		var cleared := false
 		for shot_index in range(torpedoes.size() - 1, -1, -1):
 			var shot_node: Node3D = torpedoes[shot_index]["node"]
-			if node.visible and shot_node.position.distance_to(node.position) < 1.4:
+			if shot_node.position.distance_to(node.position) < 1.4:
 				shot_node.queue_free()
 				torpedoes.remove_at(shot_index)
 				cleared = true
@@ -1037,15 +876,6 @@ func _refresh_hud() -> void:
 	if hull_fill.bg_color != hull_color:
 		hull_fill.bg_color = hull_color
 	_set_hud_color(hud_values["torpedoes"], Color("#ffbd65") if torpedo_ammo == 0 or fire_timer > 0 else Color("#edf8e9"))
-	sonar_button.text = "SONAR  %ds" % ceili(sonar_cooldown) if sonar_cooldown > 0 else "SONAR  [Q]"
-	var ability_label := ability_name.split(" ")[0]
-	ability_button.text = ("%s  %ds" % [ability_label, ceili(ability_cooldown)]) if ability_cooldown > 0 else "%s  [F]" % ability_label
-	ability_button.tooltip_text = ability_name
-	decoy_button.text = "DECOY %d [E]" % decoy_spares
-	decoy_button.disabled = decoy_spares <= 0
-	tube_button.text = "HEAVY [T]" if heavy_tube else "STD [T]"
-	sonar_button.disabled = sonar_cooldown > 0
-	ability_button.disabled = ability_cooldown > 0
 	status_panel.visible = paused or air_alert >= 0 or is_instance_valid(aircraft) or not bombs.is_empty()
 	if paused:
 		status.text = "PATROL PAUSED"
