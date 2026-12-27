@@ -21,6 +21,9 @@ const CONVOY_LINE_X := -23.0
 const SCENERY_SPAN := 78.0
 const BOMB_LIMIT := 8
 const WATER_SURFACE_Y := 9.6
+const VIEW_BOTTOM_Y := -12.0
+const MIN_SKY_HEIGHT := 2.4
+const SKY_CLEARANCE := 0.5
 const SURFACE_SHIP_SPEED := 1.5
 const SURFACE_SHIP_BOW := 6.5
 const SURFACE_WAKE_END := 14.3
@@ -90,8 +93,6 @@ var invulnerable := 0.0
 var ended := false
 var paused := false
 var rng := RandomNumberGenerator.new()
-var player_profile: Dictionary
-var enemy_profile: Dictionary
 var player_class: String
 var enemy_class: String
 var era := "ww2"
@@ -101,7 +102,6 @@ var goal_time := DURATION
 var speed_scale := 1.0
 var enemy_speed_scale := 1.0
 var reload_time := TORPEDO_RELOAD
-var boss_profile: Dictionary
 var boss_class := ""
 var boss_spawned := false
 var boss_sunk := false
@@ -139,14 +139,19 @@ func _create_world() -> void:
 	moonlight.light_energy = 0.8
 	moonlight.shadow_enabled = false
 	add_child(moonlight)
+	surface_ship = SURFACE_SHIPS.create(era)
+	surface_ship.position = Vector3(-12, WATER_SURFACE_Y, -4)
+	add_child(surface_ship)
+	var sky_height := maxf(MIN_SKY_HEIGHT, MODELS.top(surface_ship) + SKY_CLEARANCE)
 	var sky := MeshInstance3D.new()
 	sky.name = "MoonlitSky"
 	var sky_mesh := QuadMesh.new()
-	sky_mesh.size = Vector2(60, 2.4)
+	sky_mesh.size = Vector2(60, sky_height)
 	sky.mesh = sky_mesh
-	sky.position = Vector3(0, WATER_SURFACE_Y + 1.2, -15)
+	sky.position = Vector3(0, WATER_SURFACE_Y + sky_height * 0.5, -15)
 	sky_material = ShaderMaterial.new()
 	sky_material.shader = preload("res://art/moonlit_sky.gdshader")
+	sky_material.set_shader_parameter("sky_height", sky_height)
 	sky.material_override = sky_material
 	add_child(sky)
 	var water := MODELS.box(self, Vector3(60, 0.2, 8), Vector3(0, 9.5, -4), Color("#629c9e"))
@@ -160,9 +165,6 @@ func _create_world() -> void:
 	water.material_override = water_material
 	suspended_particles = WATER_EFFECTS.create(self)
 	beam_material = get_node("Sunbeam0").material_override
-	surface_ship = SURFACE_SHIPS.create(era)
-	surface_ship.position = Vector3(-12, WATER_SURFACE_Y, -4)
-	add_child(surface_ship)
 	var wake := MeshInstance3D.new()
 	wake.name = "SurfaceWake"
 	var wake_mesh := QuadMesh.new()
@@ -178,16 +180,17 @@ func _create_world() -> void:
 		tile.position.x = -26.0 + i * 26.0
 		add_child(tile)
 		seabed.append(tile)
-	player = MODELS.submarine(player_profile, false, player_class)
+	player = MODELS.submarine(player_class)
 	player.position = Vector3(-10, 0, 0)
 	player.rotation.y = -PI / 2.0
 	add_child(player)
 	camera = Camera3D.new()
-	camera.position = Vector3(0, 0, 45)
+	# The seabed stays on the bottom edge; the view grows upward to fit the ship's masts.
+	var view_top := WATER_SURFACE_Y + sky_height
+	camera.position = Vector3(0, (view_top + VIEW_BOTTOM_Y) * 0.5, 45)
 	add_child(camera)
-	camera.look_at(Vector3.ZERO, Vector3.UP)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 24
+	camera.size = view_top - VIEW_BOTTOM_Y
 	camera.far = 180
 	camera.current = true
 
@@ -436,6 +439,8 @@ func toggle_pause() -> void:
 	suspended_particles.speed_scale = 0.0 if paused else 1.0
 	if is_instance_valid(bomber_audio):
 		bomber_audio.stream_paused = paused
+	if is_instance_valid(aircraft):
+		(aircraft as SUBMARINE).set_propulsion(1.0, paused)
 	player.set_propulsion(1.0, paused)
 	for enemy in enemies:
 		var boat := enemy["node"] as SUBMARINE
@@ -447,7 +452,7 @@ func toggle_pause() -> void:
 	_refresh_hud()
 
 func _spawn_enemy(boss: bool = false) -> void:
-	var enemy: Node3D = MODELS.submarine(boss_profile if boss and not boss_profile.is_empty() else enemy_profile, true, boss_class if boss and not boss_class.is_empty() else enemy_class)
+	var enemy: Node3D = MODELS.submarine(boss_class if boss and not boss_class.is_empty() else enemy_class)
 	enemy.position = Vector3(ENEMY_SPAWN_X, rng.randf_range(-5, 4), 0)
 	enemy.rotation.y = PI / 2.0
 	add_child(enemy)

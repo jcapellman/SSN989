@@ -103,25 +103,34 @@ func _run() -> void:
 			await _click_button(tabs[campaign_index + 2])
 	var models = load("res://scripts/models.gd")
 	var surface_ships = load("res://scripts/surface_ships.gd")
-	var block := Node3D.new()
-	surface_ships._sloped_block(block, Vector3.ZERO, Vector3(2, 1, 1), 0.1, Color.WHITE)
-	check(not block.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].is_empty(), "sloped ship fittings are indexed for batched rendering")
-	block.free()
+	var original_detail: bool = models.high_detail
+	for detail in [false, true]:
+		models.high_detail = detail
+		for name in models.SHAPES.CLASSES.keys() + surface_ships.ERAS.values().map(func(spec): return spec["name"]) + ["HE 111 H-6"]:
+			check(ResourceLoader.exists(models.model_path(name)), "an authored mesh ships for %s: %s" % [name, models.model_path(name)])
+	models.high_detail = original_detail
+	var bomber: Node3D = models.bomber()
+	root.add_child(bomber)
+	var wingspan := 0.0
+	for piece: MeshInstance3D in bomber.find_children("*", "MeshInstance3D", true, false):
+		wingspan = maxf(wingspan, (bomber.transform * piece.transform * piece.mesh.get_aabb()).size.z)
+	check(is_equal_approx(snappedf(wingspan / 3.5, 0.02), snappedf(22.6 / 16.4, 0.02)), "bomber wingspan matches its published proportions")
+	check(bomber.propellers.size() == 2 and bomber.propellers.all(func(rotor): return bomber.to_global(rotor.position).x < -0.5), "bomber has two airscrews and flies nose first")
+	bomber.free()
 	for era in surface_ships.ERAS:
 		var ship: Node3D = surface_ships.create(era)
 		var hull := ship.get_node("HullSectionSurface") as MeshInstance3D
 		var hull_data: Array = hull.mesh.surface_get_arrays(0)
-		var first_normal: Vector3 = hull_data[Mesh.ARRAY_NORMAL][0]
-		check(first_normal.z > 0.0, "surface ship hull faces the camera for " + era)
-		check(ship.get_child_count() >= 3 and ship.get_child_count() <= 12, "surface ship has detailed, batched geometry for " + era)
+		var middle: int = hull_data[Mesh.ARRAY_VERTEX].size() / 3
+		check(hull_data[Mesh.ARRAY_NORMAL][middle].z * hull_data[Mesh.ARRAY_VERTEX][middle].z > 0.0, "surface ship hull faces outward for " + era)
+		check(ship.get_child_count() >= 3 and ship.get_child_count() <= 14, "surface ship has detailed, batched geometry for " + era)
 		check(ship.get_meta("vessel_name") == surface_ships.ERAS[era]["name"], "surface ship retains its era-specific identity")
-		if era == "ww2":
-			check(_ship_has_geometry_at(ship, -1.4, 1.03), "WWII mast connects to its superstructure")
-		elif era == "modern":
-			check(_ship_has_geometry_at(ship, -0.35, 1.19), "modern mast connects to its superstructure")
-			check(_ship_has_geometry_at(ship, -3.8, 0.4), "raised modern gun has a supporting platform")
-		elif era == "future":
-			check(_ship_has_geometry_at(ship, 0.0, 1.12), "future mast connects to its superstructure")
+		var hull_size := hull.mesh.get_aabb().size
+		var spec: Dictionary = surface_ships.ERAS[era]
+		check(absf(hull_size.z / hull_size.x - spec["beam"] / spec["length"]) < 0.01, "surface ship keeps its published length and beam for " + era)
+		# Points just above each mast or raised gun's base, traced down to find any gap beneath it.
+		for spot in {"ww2": [Vector2(-2.217, 1.75), Vector2(2.77, 0.6), Vector2(3.62, 0.86)], "coldwar": [Vector2(-0.925, 1.0), Vector2(-4.1, 0.9)], "modern": [Vector2(-1.755, 1.45), Vector2(-0.711, 1.45), Vector2(-3.5, 0.95)], "future": [Vector2(-0.66, 1.8)]}[era]:
+			check(range(5).all(func(step): return _ship_has_geometry_at(ship, spot.x, spot.y - step * 0.05)), "mast or gun at %s is supported on the %s ship" % [spot, era])
 		ship.free()
 	var explosion_image: Image = load("res://art/explosion.svg").get_image()
 	if explosion_image.is_compressed():
@@ -138,9 +147,9 @@ func _run() -> void:
 			for role in ["player", "enemy", "boss"]:
 				if stage.has(role):
 					var name: String = stage[role]["name"]
-					var boat = models.submarine(main.fleet["profiles"][name], role != "player", name)
+					var boat = models.submarine(name)
 					root.add_child(boat)
-					check(boat.propellers.size() == models.SHAPES.CLASSES[name][5] and boat.wakes.size() == boat.propellers.size(), "each shaft has a propeller and bubble wake for " + name)
+					check(boat.propellers.size() == models.SHAPES.CLASSES[name][3] and boat.wakes.size() == boat.propellers.size(), "each shaft has a propeller and bubble wake for " + name)
 					var angle: float = boat.propellers[0].rotation.z
 					boat._process(0.1)
 					check(boat.propellers[0].rotation.z != angle and boat.wakes[0].emitting and not boat.wakes[0].local_coords, "propeller turns and emits a world-space bubble trail for " + name)
@@ -155,14 +164,19 @@ func _run() -> void:
 					var vertex: Vector3 = hull_arrays[Mesh.ARRAY_VERTEX][0]
 					var normal: Vector3 = hull_arrays[Mesh.ARRAY_NORMAL][0]
 					check(Vector3(vertex.x, vertex.y, 0).dot(normal) > 0, "hull normals face outward for " + name)
+					var hull_bounds: AABB = boat.get_node("HullSection0").mesh.get_aabb()
+					for section in range(1, 4):
+						hull_bounds = hull_bounds.merge(boat.get_node("HullSection%d" % section).mesh.get_aabb())
+					var shape: Array = models.SHAPES.CLASSES[name]
+					check(absf(hull_bounds.size.x / 9.2 - shape[1] / shape[0]) < 0.006 and hull_bounds.size.z > 8.7 and hull_bounds.size.z < 9.21, "hull keeps the published length and beam for " + name)
 					boat.free()
-	var sargo: Node3D = models.submarine(main.fleet["profiles"]["SARGO CLASS"], false, "SARGO CLASS")
-	var tench: Node3D = models.submarine(main.fleet["profiles"]["TENCH CLASS"], false, "TENCH CLASS")
+	var sargo: Node3D = models.submarine("SARGO CLASS")
+	var tench: Node3D = models.submarine("TENCH CLASS")
 	check(sargo.find_children("Fittings*", "MeshInstance3D", false, false)[0].mesh.get_aabb() != tench.find_children("Fittings*", "MeshInstance3D", false, false)[0].mesh.get_aabb(), "WWII fittings vary")
 	sargo.free()
 	tench.free()
-	var old_boat: Node3D = models.submarine(main.fleet["profiles"]["TYPE VIIB"], true, "TYPE VIIB")
-	var future_boat: Node3D = models.submarine(main.fleet["profiles"]["SSN 989 ABYSSAL"], false, "SSN 989 ABYSSAL")
+	var old_boat: Node3D = models.submarine("TYPE VIIB")
+	var future_boat: Node3D = models.submarine("SSN 989 ABYSSAL")
 	check(old_boat.get_child(1).mesh.get_aabb().size.x * 1.5 < future_boat.get_child(1).mesh.get_aabb().size.x, "future hull has a visibly wider silhouette than a U-boat")
 	old_boat.free()
 	future_boat.free()
@@ -241,6 +255,12 @@ func _run() -> void:
 	check(patrol.player != null and patrol.camera.current, "patrol creates a 3D world and camera")
 	check(patrol.get_node("SurfaceShip").get_meta("era") == "ww2", "WWII patrol uses its period surface ship")
 	check(patrol.camera.projection == Camera3D.PROJECTION_ORTHOGONAL and patrol.camera.position.z > 0, "camera shows a side-on view")
+	var view_top: float = patrol.camera.position.y + patrol.camera.size * 0.5
+	var mast_top: float = patrol.WATER_SURFACE_Y + models.top(patrol.surface_ship)
+	check(mast_top > patrol.WATER_SURFACE_Y + patrol.MIN_SKY_HEIGHT and view_top > mast_top + 0.075, "view grows upward to fit the escort's tallest mast on a wave crest")
+	check(is_equal_approx(patrol.camera.position.y - patrol.camera.size * 0.5, patrol.VIEW_BOTTOM_Y), "seabed stays on the bottom edge of the view")
+	var sky := patrol.get_node("MoonlitSky") as MeshInstance3D
+	check(is_equal_approx(sky.position.y + sky.mesh.size.y * 0.5, view_top), "moonlit sky fills the view above the water")
 	check(patrol.player.position.x < 0 and is_zero_approx(patrol.player.position.z), "player starts on the left gameplay plane")
 	var rock_x: float = patrol.seabed[0].position.x
 	var ship_x: float = patrol.surface_ship.position.x
@@ -728,12 +748,11 @@ func _test_high_detail(main: Node) -> void:
 	toggle.button_pressed = true
 	check(main.high_detail and main.MODELS.high_detail, "the settings toggle enables high detail models")
 	for name in ["SARGO CLASS", "TYPE VIIC", "VIRGINIA CLASS", "YASEN CLASS", "SSN 989 ABYSSAL"]:
-		var profile: Dictionary = main.fleet["profiles"][name]
 		main.MODELS.high_detail = false
-		var low: Node3D = main.MODELS.submarine(profile, false, name)
+		var low: Node3D = main.MODELS.submarine(name)
 		var low_count := _vertex_count(low)
 		main.MODELS.high_detail = true
-		var high: Node3D = main.MODELS.submarine(profile, false, name)
+		var high: Node3D = main.MODELS.submarine(name)
 		check(_vertex_count(high) > low_count * 3, "%s has far denser geometry in high detail" % name)
 		check((high.find_child("HullSection0", true, false) as MeshInstance3D).material_override.shader.resource_path.ends_with("hull_high.gdshader"), "%s uses the high detail hull shader" % name)
 		check((low.find_child("HullSection0", true, false) as MeshInstance3D).material_override.shader.resource_path.ends_with("hull_weathering.gdshader"), "%s keeps the original shader in low detail" % name)

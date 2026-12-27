@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, fog_disabled, cull_disabled;
 
 uniform float wave_time = 0.0;
+uniform float sky_height = 2.4;
 uniform float crater_relief : hint_range(0.0, 1.0) = 0.8;
 
 float crater_height(vec2 point, vec2 center, float size, float depth) {
@@ -20,7 +21,7 @@ float moon_height(vec2 point) {
 }
 
 void fragment() {
-	vec2 p = vec2(UV.x * 60.0, UV.y * 2.4);
+	vec2 p = vec2(UV.x * 60.0, UV.y * sky_height);
 	vec2 moon_offset = p - vec2(42.0, 0.95);
 	float radius = length(moon_offset);
 	float moon = 1.0 - smoothstep(0.49, 0.54, radius);

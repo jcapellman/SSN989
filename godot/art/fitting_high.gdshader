@@ -19,7 +19,9 @@ float hash(vec3 p) {
 
 void fragment() {
 	float detail = texture(steel_detail, model_position.zy * 0.65).r;
-	float fine = hash(floor(model_position * 90.0));
+	// Fade the grain out before its cells shrink below a pixel and turn into noise.
+	float cell = length(fwidth(model_position)) * 90.0;
+	float fine = mix(hash(floor(model_position * 90.0)), 0.5, smoothstep(0.2, 0.7, cell));
 	float wear = smoothstep(0.85, 1.0, texture(steel_detail, model_position.xz * 1.9).r);
 	ALBEDO = paint.rgb * (0.7 + detail * 0.5 + fine * 0.08) + wear * 0.06;
 	NORMAL = relief_normal(NORMAL, VERTEX, detail + fine * 0.25, 0.06);

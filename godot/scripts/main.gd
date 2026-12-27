@@ -70,15 +70,11 @@ func _ready() -> void:
 		push_error("Fleet archive data has no campaign list.")
 		_show_error("Fleet archive data is incomplete. Reinstall the game.")
 		return
-	if not fleet.has("profiles") or not fleet["profiles"] is Dictionary:
-		push_error("Fleet archive has no vessel model profiles.")
-		_show_error("Fleet model data is missing. Reinstall the game.")
-		return
 	for campaign in fleet["campaigns"]:
 		for stage in campaign["fleet"]:
 			for role in ["player", "enemy", "boss"]:
-				if stage.has(role) and not fleet["profiles"].has(stage[role]["name"]):
-					push_error("Missing model profile for %s" % stage[role]["name"])
+				if stage.has(role) and not MODELS.SHAPES.CLASSES.has(stage[role]["name"]):
+					push_error("Missing model for %s" % stage[role]["name"])
 					_show_error("Fleet model data is incomplete. Reinstall the game.")
 					return
 	if not fleet.has("medals") or not fleet["medals"] is Dictionary:
@@ -286,13 +282,13 @@ func show_archive(campaign_index: int = 0) -> void:
 				continue
 			var vessel: Dictionary = stage[role]
 			list.add_child(_label("%s: %s — %s" % [role.to_upper(), vessel["name"], vessel["detail"]], 18))
-			var view_model := _button("VIEW 3D MODEL", show_vessel.bind(campaign_index, vessel, role != "player"))
+			var view_model := _button("VIEW 3D MODEL", show_vessel.bind(campaign_index, vessel))
 			view_model.custom_minimum_size = Vector2(220, 48)
 			view_model.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			list.add_child(view_model)
 
-func show_vessel(campaign_index: int, vessel: Dictionary, enemy: bool) -> void:
-	var model: Node3D = MODELS.submarine(fleet["profiles"][vessel["name"]], enemy, vessel["name"])
+func show_vessel(campaign_index: int, vessel: Dictionary) -> void:
+	var model: Node3D = MODELS.submarine(vessel["name"])
 	model.rotation.y = -PI / 2.0
 	_show_vessel_preview(campaign_index, vessel["name"], vessel["detail"], model)
 
@@ -340,7 +336,7 @@ func _show_vessel_preview(campaign_index: int, title: String, detail: String, mo
 	camera.current = true
 	var turn := model.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
 	turn.tween_property(model, "rotation:y", model.rotation.y + TAU, 24.0)
-	layout.add_child(_label("Class-proportioned reconstruction; equipment and refits are representative, not blueprint-exact.", 18))
+	layout.add_child(_label("Class likeness modelled from published dimensions; fittings are approximate, not blueprint-exact.", 18))
 
 func show_settings() -> void:
 	var layout := _panel()
@@ -490,12 +486,9 @@ func _launch_patrol() -> void:
 	var mission_id: String = fleet["missionIds"][selected_mission]
 	active_campaign = selected_campaign
 	active_mission = selected_mission
-	patrol.player_profile = fleet["profiles"][stage["player"]["name"]]
-	patrol.enemy_profile = fleet["profiles"][stage["enemy"]["name"]]
 	patrol.player_class = stage["player"]["name"]
 	patrol.enemy_class = stage["enemy"]["name"]
 	if stage.has("boss"):
-		patrol.boss_profile = fleet["profiles"][stage["boss"]["name"]]
 		patrol.boss_class = stage["boss"]["name"]
 	patrol.era = campaign["id"]
 	patrol.mission = mission_id
