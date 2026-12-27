@@ -4,8 +4,11 @@ const SHAPES = preload("res://scripts/fleet_shapes.gd")
 const HULL_SHADER = preload("res://art/hull_weathering.gdshader")
 const FITTING_SHADER = preload("res://art/fitting_detail.gdshader")
 const STEEL_DETAIL = preload("res://art/steel_detail.svg")
+const HULL_HIGH_SHADER = preload("res://art/hull_high.gdshader")
+const FITTING_HIGH_SHADER = preload("res://art/fitting_high.gdshader")
 const MOTION = preload("res://scripts/submarine_motion.gd")
 static var model_cache: Dictionary = {}
+static var high_detail := false
 
 static func material(color: Color, roughness: float = 0.8) -> StandardMaterial3D:
 	var result := StandardMaterial3D.new()
@@ -28,7 +31,7 @@ static func box(parent: Node3D, size: Vector3, position: Vector3, color: Color) 
 	return part(parent, mesh, position, color)
 
 static func submarine(profile: Dictionary, enemy: bool, vessel_name: String) -> MOTION:
-	var cache_key := vessel_name + str(enemy)
+	var cache_key := vessel_name + str(enemy) + str(high_detail)
 	if model_cache.has(cache_key):
 		return model_cache[cache_key].instantiate()
 	var boat := MOTION.new()
@@ -52,20 +55,25 @@ static func submarine(profile: Dictionary, enemy: bool, vessel_name: String) -> 
 	boat.set_meta("family", family)
 	boat.set_meta("length_metres", configuration[0])
 	for section in range(4):
-		var hull := SHAPES.hull_section(radius, family, float(section) / 4, float(section + 1) / 4)
+		var hull := SHAPES.hull_section(radius, family, float(section) / 4, float(section + 1) / 4, high_detail)
 		var piece := part(boat, hull, Vector3.ZERO, steel)
 		piece.name = "HullSection%d" % section
 		var paint := ShaderMaterial.new()
-		paint.shader = HULL_SHADER
+		paint.shader = HULL_HIGH_SHADER if high_detail else HULL_SHADER
 		paint.set_shader_parameter("paint", steel)
 		paint.set_shader_parameter("weathering", 0.5 if historical else 0.08)
 		paint.set_shader_parameter("steel_detail", STEEL_DETAIL)
+		if high_detail:
+			paint.set_shader_parameter("tiles", 0.0 if historical or future else 1.0)
+			paint.set_shader_parameter("hull_radius", radius)
+			paint.set_shader_parameter("waterline", -radius * 0.2)
+			paint.set_shader_parameter("antifoul", Color("#3b1712") if historical else Color("#0b1318"))
 		piece.material_override = paint
 	var sail_length := float(configuration[3]) * (1.8 if historical else 1.65)
 	var sail_height := float(configuration[4]) * (0.8 if historical else 0.92)
 	var sail_z := (50.0 - float(profile["sailX"])) * 0.06
 	var top := radius * (0.75 if historical else (0.62 if future else 1.0))
-	var sail := part(boat, SHAPES.hull_section(radius * 0.56, "streamlined", 0, 1), Vector3(0, top + sail_height * 0.5, sail_z), steel)
+	var sail := part(boat, SHAPES.hull_section(radius * 0.56, "streamlined", 0, 1, high_detail), Vector3(0, top + sail_height * 0.5, sail_z), steel)
 	sail.scale = Vector3(1, sail_height / (radius * 1.12), sail_length / 9.2)
 	sail.name = "ConningTower"
 	if historical:
@@ -135,13 +143,15 @@ static func submarine(profile: Dictionary, enemy: bool, vessel_name: String) -> 
 			box(boat, Vector3(0.012, 0.12, 0.05), Vector3(side * radius * 0.55, top + sail_height * 0.55, sail_z - 0.3), light)
 	if future:
 		_future_modules(boat, radius, family == "abyssal", enemy)
+	if high_detail:
+		_high_details(boat, vessel_name, family, radius, top, sail_z, sail_length, sail_height, steel, dark, light)
 	_batch_fittings(boat)
 	for piece: MeshInstance3D in boat.find_children("*", "MeshInstance3D", true, false):
 		if piece.name.begins_with("HullSection"):
 			continue
 		var original := piece.material_override as StandardMaterial3D
 		var finish := ShaderMaterial.new()
-		finish.shader = FITTING_SHADER
+		finish.shader = FITTING_HIGH_SHADER if high_detail else FITTING_SHADER
 		finish.set_shader_parameter("paint", original.albedo_color)
 		finish.set_shader_parameter("glow", original.emission if original.emission_enabled else Color.BLACK)
 		finish.set_shader_parameter("steel_detail", STEEL_DETAIL)
@@ -185,7 +195,12 @@ static func _propulsor(boat: Node3D, at: Vector3, pumpjet: bool, color: Color, b
 	rotor.name = "Propeller%d" % boat.get_child_count()
 	rotor.position = at + Vector3(0, 0, 0.12)
 	boat.add_child(rotor)
-	var blades := 7 if pumpjet else blade_count
+	var blades := (7 if pumpjet else blade_count) + (2 if high_detail else 0)
+	if high_detail:
+		var hub := SphereMesh.new()
+		hub.radius = 0.05
+		hub.height = 0.1
+		part(rotor, hub, Vector3(0, 0, 0.03), Color("#9c9970"))
 	for blade in range(blades):
 		var fin := part(rotor, SHAPES.fin(0.3, 0.15, 0.06), Vector3.ZERO, Color("#9c9970"))
 		fin.rotation = Vector3(0.25, 0, TAU * blade / blades)
@@ -241,6 +256,66 @@ static func _missile_hatches(boat: Node3D, vessel_name: String, radius: float, t
 			for i in range(4):
 				box(boat, Vector3(0.2, 0.05, 0.4), Vector3(side * radius * 0.6, top * 0.85, 0.5 + i * 0.48), edge)
 				box(boat, Vector3(0.16, 0.06, 0.35), Vector3(side * radius * 0.6, top * 0.85 + 0.015, 0.5 + i * 0.48), dark)
+
+static func _high_details(boat: Node3D, vessel_name: String, family: String, radius: float, top: float, sail_z: float, sail_length: float, sail_height: float, steel: Color, dark: Color, light: Color) -> void:
+	var historical := family == "fleet" or family == "uboat"
+	var sail_top := top + sail_height
+	# Bow sonar and tube closures read at the nose of every hull.
+	var dome := SphereMesh.new()
+	dome.radius = radius * 0.34
+	dome.height = radius * 0.68
+	dome.radial_segments = 24
+	dome.rings = 12
+	if not historical:
+		part(boat, dome, Vector3(0, -radius * 0.05, -4.4 + radius * 0.3), steel.darkened(0.15)).scale.z = 1.5
+	for tube in range(6 if not historical else 4):
+		var angle := TAU * float(tube) / (6 if not historical else 4) + PI / 4
+		_cylinder(boat, 0.035, 0.02, Vector3(cos(angle) * radius * 0.2, sin(angle) * radius * 0.2, -4.57), dark).rotation.x = PI / 2
+	# Limber holes and flood slots along the waterline of both flanks.
+	for side in [-1, 1]:
+		for i in range(30):
+			var z := -3.4 + float(i) * 0.22
+			box(boat, Vector3(0.012, 0.025, 0.07), Vector3(side * radius * 0.93, -radius * 0.28, z), dark)
+	# Two periscopes with heads, plus a navigation light and flag staff.
+	for index in range(2):
+		var shaft_height := 0.55 + 0.12 * index
+		_cylinder(boat, 0.016, shaft_height, Vector3(0, sail_top + shaft_height / 2, sail_z + 0.1 + index * 0.18), light)
+		var head := _cylinder(boat, 0.03, 0.07, Vector3(0, sail_top + shaft_height, sail_z + 0.1 + index * 0.18), dark)
+		head.rotation.x = PI / 2
+	_cylinder(boat, 0.01, 0.4, Vector3(0, top + 0.2, 3.5), light)
+	# Sail hatches, access ladder rungs and a sail fairing ring.
+	for hatch in range(2):
+		_cylinder(boat, 0.09, 0.03, Vector3(0, sail_top + 0.02, sail_z - 0.3 + hatch * 0.6), light)
+	for side in [-1, 1]:
+		for rung in range(6):
+			box(boat, Vector3(0.012, 0.012, 0.05), Vector3(side * radius * 0.3, top + rung * sail_height / 6.0, sail_z - sail_length * 0.46), light)
+	if historical:
+		# Bow planes, anchor, SJ radar dish and cleats.
+		for side in [-1, 1]:
+			box(boat, Vector3(0.35, 0.03, 0.14), Vector3(side * (radius + 0.1), top * 0.2, -3.9), steel)
+			for i in range(12):
+				box(boat, Vector3(0.03, 0.04, 0.03), Vector3(side * radius * 0.78, top + 0.02, -3.2 + i * 0.52), light)
+		var dish := SphereMesh.new()
+		dish.radius = 0.12
+		dish.height = 0.12
+		dish.radial_segments = 16
+		dish.rings = 4
+		part(boat, dish, Vector3(0, sail_top + 0.78, sail_z - 0.22), light)
+		box(boat, Vector3(0.1, 0.1, 0.06), Vector3(radius * 0.2, top + 0.05, -4.0), dark)
+		for i in range(16):
+			box(boat, Vector3(radius * 1.5, 0.008, 0.012), Vector3(0, top + 0.07, -3.2 + i * 0.4), dark)
+	else:
+		# Towed-array fairing on the fin, ESM masts and anechoic sail shoulders.
+		_cylinder(boat, 0.04, 1.4, Vector3(0, radius * 0.5, 3.4), dark).rotation.x = PI / 2
+		for i in range(3):
+			_cylinder(boat, 0.012, 0.3 + 0.06 * i, Vector3(radius * (0.1 - 0.1 * i), sail_top + 0.15, sail_z + 0.35), light)
+		for side in [-1, 1]:
+			box(boat, Vector3(0.03, sail_height * 0.7, sail_length * 0.8), Vector3(side * radius * 0.52, top + sail_height * 0.4, sail_z), steel.darkened(0.1))
+	if family == "future" or family == "abyssal":
+		for i in range(8):
+			var panel := box(boat, Vector3(radius * 1.4, 0.012, 0.05), Vector3(0, radius * 0.6, -3.0 + i * 0.75), Color("#55eadd") if not vessel_name.begins_with("WRAITH") else Color("#bd72ff"))
+			(panel.material_override as StandardMaterial3D).emission_enabled = true
+			(panel.material_override as StandardMaterial3D).emission = (panel.material_override as StandardMaterial3D).albedo_color
 
 static func _future_modules(boat: Node3D, radius: float, abyssal: bool, enemy: bool) -> void:
 	var color := Color("#bd72ff") if enemy else Color("#55eadd")
