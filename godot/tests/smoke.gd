@@ -32,8 +32,8 @@ func _run() -> void:
 	main.victories = 0
 	check(main.fleet["campaigns"].size() == 4, "archive loads four campaigns")
 	var menu_buttons: Array[Node] = main.screen.find_children("*", "Button", false, false)
-	if menu_buttons.size() != 3:
-		check(false, "menu offers patrol, archive and settings")
+	if menu_buttons.size() != 6:
+		check(false, "menu offers patrol, archive, settings, campaign, refit and record")
 		quit(1)
 		return
 	for child in main.screen.get_children():
@@ -187,6 +187,7 @@ func _run() -> void:
 		check(is_equal_approx(main.music_level, 0.25) and main.effects_level == 0.0 and not main.haptics, "settings load from save")
 	main.show_menu()
 	await process_frame
+	main.intros_seen["ww2"] = true
 	main.screen.find_children("*", "Button", false, false)[0].pressed.emit()
 	await process_frame
 	var patrol = main.screen
@@ -201,7 +202,7 @@ func _run() -> void:
 	var controls_center: float = (patrol.sonar_button.get_global_rect().position.x + abort_button.get_global_rect().end.x) / 2.0
 	var available_center: float = patrol.sonar_button.get_parent().get_global_rect().get_center().x
 	check(is_equal_approx(controls_center, available_center), "patrol action buttons are centered between touch controls")
-	for button in [patrol.sonar_button, patrol.silent_button, patrol.pause_button, abort_button]:
+	for button in [patrol.sonar_button, patrol.ability_button, patrol.pause_button, abort_button]:
 		check(viewport_rect.encloses(button.get_global_rect()) and button.size.x >= 48 and button.size.y >= 48, "patrol action button has a visible touch target (%s in %s; status %s; readout %s)" % [button.get_global_rect(), viewport_rect, patrol.status.get_global_rect(), patrol.hud_values["time"].get_global_rect()])
 		var hud_touch := InputEventScreenTouch.new()
 		hud_touch.index = 20
@@ -304,9 +305,9 @@ func _run() -> void:
 	patrol.sonar_timer = 3.0
 	patrol.use_sonar()
 	check(patrol.sonar_timer == 3.0, "sonar cannot be reused during cooldown")
-	await _click_button(patrol.silent_button)
-	check(patrol.silent_timer == 6.0 and patrol.silent_cooldown == 18.0, "silent running starts")
-	check(patrol.silent_button.disabled and "18s" in patrol.silent_button.text, "silent-running HUD shows and enforces cooldown")
+	await _click_button(patrol.ability_button)
+	check(patrol.ability_timer == 6.0 and patrol.ability_cooldown == 18.0, "silent running starts")
+	check(patrol.ability_button.disabled and "18s" in patrol.ability_button.text, "silent-running HUD shows and enforces cooldown")
 	patrol.toggle_pause()
 	var paused_elapsed: float = patrol.elapsed
 	var paused_propeller: float = patrol.player.propellers[0].rotation.z
@@ -617,6 +618,7 @@ func _run() -> void:
 	check(patrol.ended and patrol.elapsed >= patrol.DURATION and patrol.hull > 0 and patrol.convoy > 0 and patrol.kills > 0, "depth-matched fire and bomb avoidance survive a complete seeded patrol (time %.1f, hull %d, convoy %d, kills %d)" % [patrol.elapsed, patrol.hull, patrol.convoy, patrol.kills])
 	check(scenery_covered, "scrolling seabed covers the landscape viewport through tile wraps")
 	var test_save: String = main.save_path
+	await _test_career(main)
 	main.queue_free()
 	await process_frame
 	var reloaded = load("res://main.tscn").instantiate()
@@ -631,6 +633,200 @@ func _run() -> void:
 	if failures == 0:
 		print("Native 3D smoke tests passed")
 	quit(1 if failures else 0)
+
+func _buttons(main: Node, text: String) -> Array:
+	return main.screen.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text == text)
+
+func _launch(main: Node, campaign_index: int, mission_index: int) -> Node:
+	main.selected_campaign = campaign_index
+	main.selected_mission = mission_index
+	main._launch_patrol()
+	await process_frame
+	var patrol: Node = main.screen
+	patrol.set_process(false)
+	return patrol
+
+func _test_career(main: Node) -> void:
+	main.completed.clear()
+	main.intros_seen.clear()
+	main._select_next()
+	check(main.selected_campaign == 0 and main.selected_mission == 0 and main._rank(0) == "Ensign", "new career starts at the first WWII mission as an ensign")
+	check(not main._mission_unlocked(0, 1) and not main._campaign_unlocked(1), "later missions and campaigns start locked")
+	main.start_patrol()
+	await process_frame
+	check(not _buttons(main, "SKIP").is_empty() and not _buttons(main, "NEXT").is_empty(), "a new campaign opens with a skippable intro cutscene")
+	_buttons(main, "SKIP")[0].pressed.emit()
+	await process_frame
+	check(main.screen.get("mission") == "escort", "skipping the intro starts the first mission")
+	main.start_patrol()
+	await process_frame
+	check(main.screen.get("mission") == "escort", "the intro plays only once per session")
+
+	var ids: Array = main.fleet["missionIds"]
+	for campaign_index in range(4):
+		for mission_index in range(4):
+			var patrol: Node = await _launch(main, campaign_index, mission_index)
+			var campaign: Dictionary = main.fleet["campaigns"][campaign_index]
+			var stage: Dictionary = campaign["fleet"][mission_index]
+			check(patrol.mission == ids[mission_index] and patrol.era == campaign["id"] and patrol.player_class == stage["player"]["name"] and patrol.enemy_class == stage["enemy"]["name"], "every campaign mission configures its vessels and objective")
+			check(patrol.goal == int(campaign["goals"][ids[mission_index]]) and patrol.speed_scale > 0.0, "mission goals and vessel performance come from campaign data")
+	var flagship: Node = await _launch(main, 0, 3)
+	check(flagship.boss_class == "TYPE XXI", "the final WWII mission carries the Type XXI boss")
+
+	var mines: Node = await _launch(main, 0, 1)
+	mines._spawn_mine()
+	mines.fire()
+	mines.torpedoes[0]["node"].position = mines.mines[0]["node"].position - Vector3(0.5, 0, 0)
+	mines._update_mines(0.0)
+	check(mines.mines_cleared == 0 and not mines.mines[0]["node"].visible, "mines stay hidden and untouched until sonar reveals them")
+	mines.sonar_timer = 7.0
+	mines._update_mines(0.0)
+	check(mines.mines_cleared == 1 and mines.mines.is_empty(), "a torpedo clears a mine revealed by sonar")
+	mines._spawn_mine()
+	mines.mines[0]["node"].position = mines.player.position
+	mines._update_mines(0.0)
+	check(mines.hull == 70, "touching a mine damages the hull")
+	mines.mines_cleared = mines.goal
+	mines._process(0.01)
+	check(mines.ended, "clearing the field completes the mission")
+	await process_frame
+
+	var deep: Node = await _launch(main, 0, 2)
+	deep._spawn_enemy(true)
+	check(deep.enemies[0]["health"] == deep.BOSS_HEALTH and deep.boss_spawned, "the flagship is a tougher boss target")
+	for hit in range(deep.BOSS_HEALTH):
+		deep._hit_enemy(0)
+	check(deep.boss_sunk and deep.kills == 1, "sinking the flagship takes several torpedo hits")
+	deep.kills = deep.goal
+	deep._process(0.01)
+	check(deep.ended, "defeating the fleet and flagship completes the hunt")
+	await process_frame
+
+	var salvage: Node = await _launch(main, 0, 3)
+	salvage._spawn_capsule()
+	salvage.capsules[0]["node"].position = salvage.player.position
+	salvage._update_capsules(0.0)
+	check(salvage.capsules_collected == 1 and salvage.capsules.is_empty(), "touching a capsule recovers it")
+	salvage.capsules_collected = salvage.goal
+	salvage._process(0.01)
+	check(salvage.ended, "recovering every capsule completes the salvage")
+	await process_frame
+
+	main.completed.clear()
+	for mission_index in range(4):
+		main.active_campaign = 0
+		main.active_mission = mission_index
+		main._patrol_finished(true, 100, "Test victory")
+		await process_frame
+		if mission_index < 3:
+			check(main._rank(0) == main.fleet["campaigns"][0]["ranks"][mission_index + 1] and not _buttons(main, "NEXT MISSION").is_empty(), "each victory promotes the commander and offers the next mission")
+	check(not _buttons(main, "SKIP").is_empty(), "finishing a campaign plays its ending cutscene before the results")
+	while not _buttons(main, "CONTINUE").is_empty() or not _buttons(main, "NEXT").is_empty():
+		(_buttons(main, "CONTINUE") + _buttons(main, "NEXT"))[0].pressed.emit()
+		await process_frame
+	check(main._rank(0) == "Commander" and main._campaign_unlocked(1) and not _buttons(main, "NEXT MISSION").is_empty(), "completing a campaign unlocks the next generation")
+	var service := ConfigFile.new()
+	check(service.load(main.save_path) == OK and service.get_value("service", "missions").size() == 4, "completed missions persist in the native save")
+	main.completed.clear()
+	main._load_progress()
+	check(main.completed.size() == 4, "completed missions load from the save")
+	main._select_next()
+	check(main.selected_campaign == 1 and main.selected_mission == 0, "the career resumes at the next unfinished mission")
+	main.show_campaign()
+	await process_frame
+	check(not _buttons(main, "PLAY").is_empty(), "the campaign screen lists playable missions")
+	await _test_extras(main)
+
+func _test_extras(main: Node) -> void:
+	var kinds := {"ww2": "silent", "coldwar": "burst", "modern": "array", "future": "drone"}
+	for index in range(4):
+		var patrol: Node = await _launch(main, index, 0)
+		check(patrol.ability_kind == kinds[main.fleet["campaigns"][index]["id"]], "each era has its own special ability")
+	var final_patrol: Node = await _launch(main, 3, 3)
+	check(final_patrol.ability_kind == "pulse" and "QUANTUM" in final_patrol.ability_name, "the SSN 989 carries the Quantum Pulse")
+
+	var burst: Node = await _launch(main, 1, 0)
+	burst.use_ability()
+	check(burst.ability_timer == 4.0 and burst._ability_speed() == 1.7, "burst speed boosts the Cold War submarine")
+	var modern: Node = await _launch(main, 2, 1)
+	modern.use_ability()
+	modern._spawn_mine()
+	modern._update_mines(0.0)
+	check(modern.mines[0]["node"].visible, "the towed array reveals mines")
+	modern._spawn_enemy()
+	modern._update_enemies(0.0)
+	check(modern.enemies[0]["marker"].visible, "the towed array marks hostiles")
+
+	var future: Node = await _launch(main, 3, 0)
+	future.use_ability()
+	var start_x: float = future.player.position.x
+	future.drone.position.x = 0.0
+	future._spawn_charge()
+	future.charges[0].position = future.drone.position + Vector3(0.2, 0.5, 0)
+	future._update_charges(0.1)
+	check(future.charges.is_empty() and not is_instance_valid(future.drone) and future.player.position.x == start_x, "the drone decoy draws off a depth charge and ends")
+
+	var pulse: Node = await _launch(main, 3, 3)
+	pulse.use_ability()
+	pulse._spawn_charge()
+	pulse.charges[0].position = pulse.player.position + Vector3(2, 0, 0)
+	pulse._spawn_enemy()
+	pulse.enemies[0]["node"].position = pulse.player.position + Vector3(3, 0, 0)
+	pulse.enemies[0]["health"] = 3
+	pulse._update_pulse(0.5)
+	check(pulse.charges.is_empty() and pulse.kills == 1, "the Quantum Pulse destroys charges and damages hostiles")
+
+	var decoy: Node = await _launch(main, 0, 0)
+	decoy.deploy_decoy()
+	decoy._spawn_charge()
+	decoy.charges[0].position = decoy.decoys[0]["node"].position + Vector3(0.2, 0.5, 0)
+	decoy._update_charges(0.1)
+	check(decoy.decoy_spares == 2 and decoy.charges.is_empty(), "decoys intercept depth charges")
+	decoy.toggle_tube()
+	decoy.fire()
+	check(decoy.torpedoes[0]["damage"] == 3 and decoy.fire_timer > decoy.reload_time * 2.0, "heavy torpedoes hit harder and reload slower")
+
+	main.credits = 0
+	main.upgrades = {"hull": 0, "sonar": 0, "torpedo": 0}
+	main.buy_upgrade("hull")
+	check(main.upgrades["hull"] == 0, "refits need credits")
+	main.credits = 500
+	main.buy_upgrade("hull")
+	main.buy_upgrade("sonar")
+	main.buy_upgrade("torpedo")
+	check(main.credits == 200 and main.upgrades["hull"] == 1 and main.upgrades["torpedo"] == 1, "refits spend credits")
+	var refit: Node = await _launch(main, 0, 0)
+	check(refit.armor == 1 and refit.torpedo_bonus == 1 and refit.sonar_cooldown_time == 7.5, "refits apply to the patrol")
+	refit._damage_player(20)
+	check(refit.hull == 83 and refit.damage_taken == 17, "hull refit reduces damage")
+	refit.kills = 4
+	refit._spawn_enemy()
+	refit._destroy_enemy(0)
+	check(refit.hull == 100, "the fifth sinking repairs the hull")
+	check(FileAccess.get_file_as_string("res://export_presets.cfg").contains('include_filter="*.json"'), "the Android export includes the JSON archive")
+
+	main.medals.clear()
+	main.credits = 0
+	main.active_campaign = 0
+	main.active_mission = 0
+	var clean: Node = await _launch(main, 0, 0)
+	clean.convoy = 3
+	main._patrol_finished(true, 1200, "Test")
+	await process_frame
+	check(main.credits == 220 and main.medals.has("ww2/victory") and main.medals.has("ww2/unscathed") and main.medals.has("ww2/protector"), "victory pays credits and awards medals")
+	check(main.achievements.has("first_victory") and main.achievements.has("high_scorer") and main.high_scores.any(func(entry: Dictionary) -> bool: return entry["score"] == 1200), "achievements and high scores are recorded")
+	var save := ConfigFile.new()
+	check(save.load(main.save_path) == OK and save.get_value("career", "credits") == 220 and save.get_value("service", "medals").has("ww2/victory"), "credits and medals persist")
+	main.credits = 0
+	main.medals.clear()
+	main.upgrades = {"hull": 0, "sonar": 0, "torpedo": 0}
+	main._load_progress()
+	check(main.credits == 220 and main.medals.has("ww2/unscathed") and main.upgrades["hull"] == 1, "credits, medals, and refits load from the save")
+	main.show_record()
+	await process_frame
+	check(main.screen.get_child_count() > 0 and main.high_scores.size() >= 1, "the service record screen opens")
+	main.show_refit()
+	await process_frame
 
 func _find_archive(node: Node) -> Array:
 	var results: Array = []
