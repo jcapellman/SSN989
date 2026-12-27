@@ -12,17 +12,13 @@ Open `godot/project.godot` in Godot and run the project, or run
 
 The game supports both landscape orientations on Android, not portrait.
 On desktop, use WASD or the arrow keys to steer and change depth, Space to
-fire, Q for sonar, F for your era's special ability, E for a decoy, T to swap
-between standard and heavy torpedoes, and P to pause. On a touchscreen, drag on
-the left to steer and hold FIRE on the right; use the onscreen buttons for the
-other actions. WWII torpedoes travel straight ahead: match a target's depth
-before firing.
+fire, and P or Esc to pause. On a touchscreen, drag on the left to steer and
+hold FIRE on the right. The gameplay HUD has no buttons: pressing the Android
+back button (or P/Esc) opens a pause menu with RESUME and ABORT. WWII torpedoes
+travel straight ahead: match a target's depth before firing.
 
-Standard torpedoes reload quickly; heavy torpedoes are slower, deal three
-damage, and reload 2.4 times slower. The patrol carries 24 torpedoes, and the HUD
-shows ammunition and reload status. Sonar labels enemies and reveals mines for
-seven seconds, then needs a cooldown. Decoys (three per patrol) divert depth
-charges. Sinking your fifth and twelfth hostile each repairs 30 hull points.
+The patrol carries 24 torpedoes, and the HUD shows ammunition and reload
+status. Sinking your fifth and twelfth hostile each repairs 30 hull points.
 
 ## Campaign
 
@@ -31,7 +27,7 @@ fourth mission to hand the family log to the next commander.
 
 * **Arctic convoy escort:** stop enemy boats before three pass the convoy and
   survive until the timer ends.
-* **Coastal mine clearance:** reveal mines with sonar and destroy them with
+* **Coastal mine clearance:** destroy mines with
   torpedoes. A mine touching your hull costs 30 hull; one that slips past costs a
   convoy ship.
 * **Deep-ocean hunt:** sink a hostile fleet and its tougher flagship.
@@ -40,18 +36,6 @@ fourth mission to hand the family log to the next commander.
 Each later mission assigns a newer vessel and faster opponents. The menu's
 CAMPAIGN screen lists every mission; ARCHIVE lists every vessel; REFIT spends
 credits; RECORD shows ranks, medals, achievements, and high scores.
-
-Each era has its own special ability:
-
-* **World War II — Elias Morgan:** Silent Running halves speed and prevents new
-  depth charges for six seconds.
-* **Cold War — Daniel Morgan:** Burst Speed raises speed for four seconds.
-* **Modern — Maya Morgan:** Towed Array reveals mines and marks hostiles for
-  eight seconds.
-* **Post-modern — Avery Morgan:** Drone Decoy steers a drone that draws off a
-  depth charge while the submarine holds position (up to eight seconds). In the
-  final mission, the fictional **SSN 989 Abyssal** uses Quantum Pulse instead: an
-  expanding wave that destroys depth charges and damages each hostile once.
 
 Each commander has their own promotion ladder, earned one rank per distinct
 mission completed (WWII: Ensign to Commander; Cold War: Lieutenant to Rear
@@ -66,7 +50,7 @@ a salvage mission. Replaying a mission earns no further promotion or duplicate
 medal. A failed patrol grants neither.
 
 Successful patrols award credits (100 plus a tenth of the score). Spend them on
-hull plating (less damage), sonar arrays (faster cooldown), or torpedo tubes
+hull plating (less damage) or torpedo tubes
 (more damage), each up to level three, at 100, 200, then 300 credits. Achievements
 track milestones and the ten best patrol scores are kept.
 
@@ -91,7 +75,7 @@ occurred only at the end of the war. The future fleet is entirely fictional.
 The game's movement, durability, and weapons are arcade approximations, not
 historical specifications. Historical references are linked in the archive.
 
-Campaign, rank, cutscene, ability, and vessel data live in
+Campaign, rank, cutscene, and vessel data live in
 `godot/data/fleet.json`; edit that file directly.
 
 ## Presentation

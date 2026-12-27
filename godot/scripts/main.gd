@@ -14,8 +14,7 @@ const MISSION_TITLES := {
 const BASE_PLAYER_SPEED := 210.0
 const BASE_RELOAD := 0.65
 const MISSION_PRESSURE := 0.04
-const ABILITY_KINDS := {"ww2": "silent", "coldwar": "burst", "modern": "array", "future": "drone"}
-const UPGRADES := {"hull": "less damage", "sonar": "faster cooldown", "torpedo": "more damage"}
+const UPGRADES := {"hull": "less damage", "torpedo": "more damage"}
 const MAX_UPGRADE := 3
 const UPGRADE_COST := 100
 const ACHIEVEMENTS := {
@@ -34,7 +33,7 @@ var medals: Array = []
 var achievements: Array = []
 var high_scores: Array = []
 var credits := 0
-var upgrades := {"hull": 0, "sonar": 0, "torpedo": 0}
+var upgrades := {"hull": 0, "torpedo": 0}
 var selected_campaign := 0
 var selected_mission := 0
 var intros_seen := {}
@@ -244,7 +243,7 @@ func show_menu() -> void:
 	_menu_text("BEST SCORE   %06d      /      VICTORIES   %d      /      CREDITS   %d" % [best_score, victories, credits], Vector2(74, 590), 17, mint)
 	_menu_text(stage["player"]["name"], Vector2(818, 558), 18, mint)
 	_menu_text("%s %s" % [_rank(selected_campaign).to_upper(), campaign["commander"].to_upper()], Vector2(818, 586), 18, ivory)
-	var hint := "WASD / Arrows   Steer       Space   Fire       Q   Sonar       F   Special ability       E   Decoy       T   Torpedo type       P   Pause"
+	var hint := "WASD / Arrows   Steer       Space   Fire       P / Esc / Back   Pause"
 	if DisplayServer.is_touchscreen_available():
 		hint = "Drag on the left to steer. Hold FIRE on the right to launch torpedoes."
 	if not save_warning.is_empty():
@@ -490,9 +489,6 @@ func _launch_patrol() -> void:
 	patrol.speed_scale = float(stage["speed"]) / BASE_PLAYER_SPEED
 	patrol.reload_time = patrol.TORPEDO_RELOAD * float(stage["reload"]) / BASE_RELOAD
 	patrol.enemy_speed_scale = 1.0 + MISSION_PRESSURE * (selected_campaign * fleet["missionIds"].size() + selected_mission)
-	patrol.ability_kind = "pulse" if stage.has("ability") else ABILITY_KINDS[campaign["id"]]
-	patrol.ability_name = stage["ability"]["name"] if stage.has("ability") else campaign["ability"]
-	patrol.sonar_cooldown_time = 9.0 - 1.5 * upgrades["sonar"]
 	patrol.torpedo_bonus = upgrades["torpedo"]
 	patrol.armor = upgrades["hull"]
 	patrol.bomber_stream = audio.sounds["bomber"]
