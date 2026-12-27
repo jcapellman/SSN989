@@ -43,11 +43,11 @@ static func section_radius(t: float, family: String) -> float:
 		return lerpf(0.04, 1.0, smoothstep(0.0, 0.17, t)) * lerpf(1.0, 0.035, smoothstep(0.68, 1.0, t))
 	return sqrt(maxf(0.002, 1.0 - pow(clampf((0.2 - t) / 0.2, 0.0, 1.0), 2.0))) * lerpf(1.0, 0.035, smoothstep(0.64, 1.0, t))
 
-static func hull_section(width: float, family: String, start: float, end: float) -> ArrayMesh:
+static func hull_section(width: float, family: String, start: float, end: float, detailed: bool = false) -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var sides := 32
-	var rings := 12
+	var sides := 96 if detailed else 32
+	var rings := 36 if detailed else 12
 	for ring in range(rings + 1):
 		var t := lerpf(start, end, float(ring) / rings)
 		var radius := section_radius(t, family) * width

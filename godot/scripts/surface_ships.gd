@@ -40,8 +40,20 @@ static func create(era: String) -> Node3D:
 	var beam := float(spec["beam"]) / float(spec["length"]) * 13.0
 	var hull := MODELS.part(ship, _hull_mesh(beam), Vector3.ZERO, steel)
 	hull.name = "HullSectionSurface"
+	if MODELS.high_detail:
+		var paint := ShaderMaterial.new()
+		paint.shader = MODELS.HULL_HIGH_SHADER
+		paint.set_shader_parameter("paint", steel)
+		paint.set_shader_parameter("weathering", 0.35)
+		paint.set_shader_parameter("steel_detail", MODELS.STEEL_DETAIL)
+		paint.set_shader_parameter("planar", 1.0)
+		paint.set_shader_parameter("waterline", -0.04)
+		paint.set_shader_parameter("antifoul", Color("#3b1712"))
+		hull.material_override = paint
 	MODELS.box(ship, Vector3(10.8, 0.06, beam * 0.86), Vector3(0, 0.31, 0), deck)
 	_hull_details(ship, beam, dark)
+	if MODELS.high_detail:
+		_high_details(ship, beam, dark, steel)
 	if era == "ww2":
 		_ww2(ship, beam, steel, dark)
 	elif era == "coldwar":
@@ -102,6 +114,20 @@ static func _windows(ship: Node3D, x0: float, count: int, y: float, z: float, da
 	for side in [-1, 1]:
 		for i in range(count):
 			MODELS.box(ship, Vector3(0.12, 0.09, 0.02), Vector3(x0 + i * 0.2, y, side * z), dark)
+
+static func _high_details(ship: Node3D, beam: float, dark: Color, steel: Color) -> void:
+	for side in [-1, 1]:
+		for i in range(28):
+			MODELS.box(ship, Vector3(0.05, 0.035, 0.012), Vector3(-5.2 + i * 0.38, 0.19, side * beam * 0.49), dark)
+		for i in range(10):
+			MODELS.box(ship, Vector3(0.05, 0.06, 0.05), Vector3(-5.0 + i * 1.1, 0.37, side * beam * 0.4), steel)
+		for i in range(8):
+			MODELS.box(ship, Vector3(0.012, 0.09, 0.012), Vector3(-5.6 + i * 1.55, 0.04, side * beam * 0.5), dark)
+	MODELS.box(ship, Vector3(0.18, 0.08, 0.12), Vector3(-6.2, 0.22, 0), dark)
+	var anchor := MODELS.part(ship, CylinderMesh.new(), Vector3(5.9, 0.16, beam * 0.45), steel)
+	(anchor.mesh as CylinderMesh).top_radius = 0.03
+	(anchor.mesh as CylinderMesh).bottom_radius = 0.03
+	(anchor.mesh as CylinderMesh).height = 0.14
 
 static func _hull_details(ship: Node3D, beam: float, dark: Color) -> void:
 	for side in [-1, 1]:

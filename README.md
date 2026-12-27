@@ -86,6 +86,13 @@ propellers, and pump-jet shrouds. The archive rotates each model for inspection.
 Equipment reflects representative service-era fits, not exact blueprints or
 every boat's refit. Future craft are deliberately fictional.
 
+Settings has a **High detail models** switch (off by default). Low keeps the
+original models. High roughly triples hull tessellation, applies plated-steel
+(rivets, welds, antifouling) or anechoic-tile shaders, and adds periscopes, bow
+sonar and tube closures, limber holes, ladders, towed-array fairings, extra
+propeller blades, and surface-ship fittings. These remain procedural
+approximations; they are not blueprint-accurate hulls.
+
 Every submarine has animated screws or pump-jet rotors and rising bubble wakes.
 Weapon hits and collisions produce a brief explosion on the player's hull.
 Destroyed boats produce an animated explosion and break into their actual hull and

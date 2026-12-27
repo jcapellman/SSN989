@@ -46,6 +46,7 @@ var fleet: Dictionary
 var music_level := 0.45
 var effects_level := 0.7
 var haptics := true
+var high_detail := false
 var audio: Node
 
 func _ready() -> void:
@@ -354,6 +355,15 @@ func show_settings() -> void:
 	feedback_toggle.toggled.connect(_set_haptics)
 	layout.add_child(feedback_toggle)
 	layout.add_child(_label("Vibration requires a supported Android device. Settings are saved on this device.", 18))
+	layout.add_child(_label("Graphics", 24))
+	var detail_toggle := CheckButton.new()
+	detail_toggle.name = "HighDetailToggle"
+	detail_toggle.text = "HIGH DETAIL MODELS"
+	detail_toggle.custom_minimum_size = Vector2(0, 56)
+	detail_toggle.button_pressed = high_detail
+	detail_toggle.toggled.connect(_set_high_detail)
+	layout.add_child(detail_toggle)
+	layout.add_child(_label("Denser hulls, plated and anechoic-tile shaders, and extra fittings. Use Low on slower devices.", 18))
 	if not save_warning.is_empty():
 		layout.add_child(_label(save_warning, 18))
 
@@ -393,6 +403,11 @@ func _set_effects_level(value: float) -> void:
 
 func _set_haptics(enabled: bool) -> void:
 	haptics = enabled
+	_save_progress()
+
+func _set_high_detail(enabled: bool) -> void:
+	high_detail = enabled
+	MODELS.high_detail = enabled
 	_save_progress()
 
 func _feedback(kind: String) -> void:
@@ -667,6 +682,9 @@ func _load_progress() -> void:
 		effects_level = clampf(float(saved_effects), 0, 1)
 	if saved_haptics is bool:
 		haptics = saved_haptics
+	if config.get_value("settings", "high_detail", false) is bool:
+		high_detail = config.get_value("settings", "high_detail", false)
+		MODELS.high_detail = high_detail
 	var saved_missions = config.get_value("service", "missions", [])
 	if saved_missions is Array:
 		completed.clear()
@@ -713,6 +731,7 @@ func _save_progress() -> void:
 	config.set_value("settings", "music", music_level)
 	config.set_value("settings", "effects", effects_level)
 	config.set_value("settings", "haptics", haptics)
+	config.set_value("settings", "high_detail", high_detail)
 	var result := config.save(save_path)
 	if result != OK:
 		save_warning = "Could not save native progress: %s" % error_string(result)

@@ -172,8 +172,8 @@ func _run() -> void:
 	await process_frame
 	var sliders: Array[Node] = main.screen.find_children("*", "HSlider", true, false)
 	var switches: Array[Node] = main.screen.find_children("*", "CheckButton", true, false)
-	check(sliders.size() == 2 and switches.size() == 1, "settings expose audio and haptic controls")
-	if sliders.size() == 2 and switches.size() == 1:
+	check(sliders.size() == 2 and switches.size() == 2, "settings expose audio, haptic and graphics controls")
+	if sliders.size() == 2 and switches.size() == 2:
 		sliders[0].value = 0.25
 		sliders[1].value = 0.0
 		switches[0].button_pressed = false
@@ -713,7 +713,43 @@ func _test_career(main: Node) -> void:
 	check(not _buttons(main, "PLAY").is_empty(), "the campaign screen lists playable missions")
 	await _test_extras(main)
 
+func _vertex_count(node: Node) -> int:
+	var total := 0
+	for piece: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		for surface in range(piece.mesh.get_surface_count()):
+			total += piece.mesh.surface_get_array_len(surface)
+	return total
+
+func _test_high_detail(main: Node) -> void:
+	main.show_settings()
+	await process_frame
+	var toggle: CheckButton = main.screen.find_child("HighDetailToggle", true, false)
+	check(toggle != null and not toggle.button_pressed and not main.high_detail, "high detail models are off by default")
+	toggle.button_pressed = true
+	check(main.high_detail and main.MODELS.high_detail, "the settings toggle enables high detail models")
+	for name in ["SARGO CLASS", "TYPE VIIC", "VIRGINIA CLASS", "YASEN CLASS", "SSN 989 ABYSSAL"]:
+		var profile: Dictionary = main.fleet["profiles"][name]
+		main.MODELS.high_detail = false
+		var low: Node3D = main.MODELS.submarine(profile, false, name)
+		var low_count := _vertex_count(low)
+		main.MODELS.high_detail = true
+		var high: Node3D = main.MODELS.submarine(profile, false, name)
+		check(_vertex_count(high) > low_count * 3, "%s has far denser geometry in high detail" % name)
+		check((high.find_child("HullSection0", true, false) as MeshInstance3D).material_override.shader.resource_path.ends_with("hull_high.gdshader"), "%s uses the high detail hull shader" % name)
+		check((low.find_child("HullSection0", true, false) as MeshInstance3D).material_override.shader.resource_path.ends_with("hull_weathering.gdshader"), "%s keeps the original shader in low detail" % name)
+		low.free()
+		high.free()
+	for era in ["ww2", "coldwar", "modern", "future"]:
+		var ship: Node3D = main.SURFACE_SHIPS.create(era)
+		check((ship.find_child("HullSectionSurface", true, false) as MeshInstance3D).material_override is ShaderMaterial, "%s surface ship uses the high detail hull" % era)
+		ship.free()
+	toggle.button_pressed = false
+	check(not main.high_detail and not main.MODELS.high_detail, "high detail can be switched back to low")
+	main.show_menu()
+	await process_frame
+
 func _test_extras(main: Node) -> void:
+	await _test_high_detail(main)
 	main.credits = 0
 	main.upgrades = {"hull": 0, "torpedo": 0}
 	main.buy_upgrade("hull")
