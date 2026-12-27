@@ -12,7 +12,7 @@ func _ready() -> void:
 	add_child(music)
 	set_music_level(0.45)
 	music.play()
-	for kind in ["fire", "sonar", "hit", "sink", "bomb", "alarm"]:
+	for kind in ["fire", "sonar", "hit", "sink", "bomb", "alarm", "bomber", "bomb_drop"]:
 		sounds[kind] = _make_sound(kind)
 	for i in range(4):
 		var player := AudioStreamPlayer.new()
@@ -42,7 +42,7 @@ func play_effect(kind: String) -> void:
 
 func _make_sound(kind: String) -> AudioStreamWAV:
 	var rate := 22050
-	var duration := 4.0 if kind == "music" else (1.8 if kind == "sink" or kind == "bomb" else (0.65 if kind == "sonar" or kind == "alarm" else 0.3))
+	var duration := 4.0 if kind == "music" else (2.0 if kind == "bomber" else (0.9 if kind == "bomb_drop" else (1.8 if kind == "sink" or kind == "bomb" else (0.65 if kind == "sonar" or kind == "alarm" else 0.3))))
 	var count := int(rate * duration)
 	var data := PackedByteArray()
 	data.resize(count * 2)
@@ -60,6 +60,14 @@ func _make_sound(kind: String) -> AudioStreamWAV:
 			sample = 0.4 * sin(TAU * 720.0 * t) * exp(-t * 6.0)
 		elif kind == "fire":
 			sample = 0.35 * sin(TAU * (200.0 * t - 170.0 * t * t)) * exp(-t * 12.0)
+		elif kind == "bomber":
+			filtered_noise = lerpf(filtered_noise, noise_rng.randf_range(-1.0, 1.0), 0.1)
+			var engine := sin(TAU * 80.0 * t) + 0.4 * sin(TAU * 160.0 * t)
+			sample = (engine * 0.2 + filtered_noise * 0.45) * (0.8 + 0.2 * sin(TAU * 20.0 * t))
+		elif kind == "bomb_drop":
+			filtered_noise = lerpf(filtered_noise, noise_rng.randf_range(-1.0, 1.0), 0.25)
+			var whistle := sin(TAU * (1100.0 * t - 350.0 * t * t))
+			sample = (whistle * 0.17 + filtered_noise * 0.12) * sin(PI * t / duration)
 		elif kind == "sink" or kind == "bomb":
 			var noise := noise_rng.randf_range(-1.0, 1.0)
 			filtered_noise = lerpf(filtered_noise, noise, 0.16)
@@ -78,7 +86,7 @@ func _make_sound(kind: String) -> AudioStreamWAV:
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
 	stream.mix_rate = rate
 	stream.data = data
-	if kind == "music":
+	if kind == "music" or kind == "bomber":
 		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		stream.loop_end = count
 	return stream

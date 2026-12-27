@@ -260,6 +260,8 @@ func _run() -> void:
 	patrol.touch.steering = Vector2.ZERO
 	check(patrol.seabed[0].position.x != rock_x, "seabed scrolls during patrol")
 	check(patrol.surface_ship.position.x < ship_x and patrol.water_material.get_shader_parameter("wave_time") > 0.0, "surface ship and waves move during patrol")
+	check(patrol.sky_material.get_shader_parameter("wave_time") == patrol.elapsed and patrol.beam_material.get_shader_parameter("wave_time") == patrol.elapsed, "moonlit clouds and beams animate on the wave clock")
+	check(patrol.has_node("MoonlitSky") and patrol.get_node("Moonlight").light_color.b > patrol.get_node("Moonlight").light_color.r, "patrol has a moonlit sky and cool moonlight")
 	var half_width: float = patrol.camera.size * 0.5 * viewport_rect.size.x / viewport_rect.size.y
 	patrol.surface_ship.position.x = -half_width - patrol.SURFACE_WAKE_END + 0.01
 	patrol._process(0.1)
@@ -313,6 +315,7 @@ func _run() -> void:
 	patrol.player._process(0.5)
 	check(patrol.elapsed == paused_elapsed, "paused patrol does not advance")
 	check(patrol.surface_ship.position == paused_ship and patrol.water_material.get_shader_parameter("wave_time") == paused_wave and patrol.wake_material.get_shader_parameter("wave_time") == paused_wave, "pause freezes surface ship, waves, and wake")
+	check(patrol.sky_material.get_shader_parameter("wave_time") == paused_wave and patrol.beam_material.get_shader_parameter("wave_time") == paused_wave, "pause freezes drifting clouds and underwater beams")
 	check(patrol.player.propellers[0].rotation.z == paused_propeller and patrol.player.wakes[0].speed_scale == 0, "pause freezes propulsion and bubble simulation")
 	check(patrol.suspended_particles.speed_scale == 0, "pause freezes suspended particles")
 	patrol.toggle_pause()
@@ -459,25 +462,37 @@ func _run() -> void:
 	patrol.player.position.x = 0.0
 	for tick in range(31):
 		patrol._update_air_raid(0.1)
+	await process_frame
 	check(is_instance_valid(patrol.aircraft) and patrol.aircraft.position.y > patrol.WATER_SURFACE_Y, "bomber flies above the water surface")
-	for tick in range(29):
+	check(patrol.bomber_audio.get_parent() == patrol.aircraft and patrol.bomber_audio.playing and patrol.bomber_audio.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD, "bomber carries a looping positional engine sound")
+	check(is_zero_approx(db_to_linear(patrol.bomber_audio.volume_db)), "bomber engine respects saved muted effects")
+	var drop_events: Array[String] = []
+	patrol.feedback.connect(func(kind: String) -> void: drop_events.append(kind))
+	for tick in range(35):
 		patrol._update_air_raid(0.1)
+	await create_timer(0.1).timeout
 	check(is_instance_valid(patrol.aircraft) and not patrol.bombs.is_empty(), "a warned aircraft pass drops bombs")
+	check(drop_events.count("bomb_drop") == 3 and main.audio.sounds["bomb_drop"] != main.audio.sounds["bomb"], "each bomb release has a separate sound from detonation")
 	if not patrol.bombs.is_empty():
 		check(absf(patrol.bombs[0]["node"].position.x - reported_x) <= 2.5, "bombs target the reported location, not the moved player")
 		var bomb_position: Vector3 = patrol.bombs[0]["node"].position
 		var aircraft_position: Vector3 = patrol.aircraft.position
 		patrol.toggle_pause()
+		check(patrol.bomber_audio.stream_paused, "pausing suspends the bomber engine")
 		patrol._process(1.0)
 		check(patrol.bombs[0]["node"].position == bomb_position and patrol.aircraft.position == aircraft_position, "pausing freezes aircraft and falling bombs")
 		patrol.toggle_pause()
+		check(not patrol.bomber_audio.stream_paused, "resuming restarts the bomber engine")
 		patrol.bombs[0]["node"].position = patrol.player.position + Vector3(0, 0.2, 0)
 		patrol._update_air_raid(0.1)
 		check(patrol.hull == 70, "air-dropped bombs explode and damage the player")
 		check(main.audio.effects[posmod(main.audio.next_effect - 2, main.audio.effects.size())].stream == main.audio.sounds["bomb"], "bomb detonation plays an explosion effect")
+	var departing_audio: AudioStreamPlayer3D = patrol.bomber_audio
 	for tick in range(100):
 		patrol._update_air_raid(0.1)
 	check(not is_instance_valid(patrol.aircraft) and patrol.bombs.is_empty(), "aircraft and bombs leave or expire after a pass")
+	await process_frame
+	check(not is_instance_valid(departing_audio), "departing aircraft cleans up its engine audio")
 	main.start_patrol()
 	patrol = main.screen
 	patrol.set_process(false)

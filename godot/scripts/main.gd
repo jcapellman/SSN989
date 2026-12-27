@@ -332,6 +332,8 @@ func start_patrol() -> void:
 	patrol.player_class = first_stage["player"]["name"]
 	patrol.enemy_class = first_stage["enemy"]["name"]
 	patrol.era = fleet["campaigns"][0]["id"]
+	patrol.bomber_stream = audio.sounds["bomber"]
+	patrol.bomber_level = effects_level
 	patrol.finished.connect(_patrol_finished)
 	patrol.feedback.connect(_feedback)
 	_replace_screen(patrol)
