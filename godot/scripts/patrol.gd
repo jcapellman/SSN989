@@ -26,6 +26,7 @@ const SURFACE_SHIP_BOW := 6.5
 const SURFACE_WAKE_END := 14.3
 const TORPEDO_CAPACITY := 24
 const TORPEDO_RELOAD := 3.0
+const CHARGE_STERN_X := 5.9
 
 var player: SUBMARINE
 var camera: Camera3D
@@ -70,6 +71,8 @@ var beam_material: ShaderMaterial
 var bomber_stream: AudioStreamWAV
 var bomber_level := 0.7
 var bomber_audio: AudioStreamPlayer3D
+var torpedo_stream: AudioStreamWAV
+var effects_level := 0.7
 var sonar_timer := 0.0
 var sonar_cooldown := 0.0
 var silent_timer := 0.0
@@ -350,9 +353,11 @@ func _process(delta: float) -> void:
 			_spawn_enemy()
 		enemy_timer = 4.0
 	if charge_timer <= 0.0:
-		if silent_timer <= 0.0 and charges.size() < CHARGE_LIMIT:
+		if silent_timer <= 0.0 and charges.size() < CHARGE_LIMIT and absf(surface_ship.position.x + CHARGE_STERN_X) < half_width:
 			_spawn_charge()
-		charge_timer = 7.0
+			charge_timer = 7.0
+		else:
+			charge_timer = 0.5
 	_update_enemies(delta)
 	_update_torpedoes(delta)
 	_update_enemy_torpedoes(delta)
@@ -396,6 +401,10 @@ func toggle_pause() -> void:
 	for enemy in enemies:
 		var boat := enemy["node"] as SUBMARINE
 		boat.set_propulsion(1.0, paused)
+	for shot in torpedoes + enemy_torpedoes:
+		var projectile := shot["node"] as SUBMARINE
+		projectile.set_propulsion(1.0, paused)
+		projectile.get_node("TorpedoSound").stream_paused = paused
 	_refresh_hud()
 
 func _spawn_enemy() -> void:
@@ -419,13 +428,24 @@ func _fire_enemy_torpedo(enemy: Node3D) -> void:
 	var direction := Vector3.LEFT
 	add_child(projectile)
 	projectile.look_at(projectile.position + direction, Vector3.BACK)
+	_start_torpedo_sound(projectile)
 	enemy_torpedoes.append({"node": projectile, "direction": direction, "life": 6.0})
+	feedback.emit("fire")
 
 func _spawn_charge() -> void:
 	var charge: Node3D = MODELS.charge()
-	charge.position = Vector3(clampf(player.position.x + rng.randf_range(-5.0, 5.0), -20.0, 20.0), 9, 0)
+	charge.position = surface_ship.position + Vector3(CHARGE_STERN_X, 0.3, 0)
 	add_child(charge)
 	charges.append(charge)
+	feedback.emit("charge_drop")
+
+func _start_torpedo_sound(projectile: Node3D) -> void:
+	var sound := AudioStreamPlayer.new()
+	sound.name = "TorpedoSound"
+	sound.stream = torpedo_stream
+	sound.volume_db = linear_to_db(effects_level * 0.5)
+	projectile.add_child(sound)
+	sound.play()
 
 func fire() -> void:
 	if ended or paused or fire_timer > 0.0 or torpedo_ammo <= 0 or torpedoes.size() >= TORPEDO_LIMIT:
@@ -434,6 +454,7 @@ func fire() -> void:
 	projectile.position = player.position + Vector3(4.5, 0, 0)
 	projectile.rotation.y = -PI / 2.0
 	add_child(projectile)
+	_start_torpedo_sound(projectile)
 	torpedoes.append({"node": projectile, "life": 4.0})
 	torpedo_ammo -= 1
 	fire_timer = TORPEDO_RELOAD
@@ -590,14 +611,30 @@ func _update_debris(delta: float) -> void:
 func _update_charges(delta: float) -> void:
 	for index in range(charges.size() - 1, -1, -1):
 		var charge := charges[index]
+		var previous_y := charge.position.y
 		charge.position.y -= 3.5 * delta
-		if charge.position.distance_to(player.position) < 1.5:
-			_damage_player(20)
+		var floor_y := _seabed_height(charge.position.x)
+		var closest_y := clampf(player.position.y, charge.position.y, previous_y)
+		var hit_player := Vector2(charge.position.x - player.position.x, closest_y - player.position.y).length() < 1.5 and closest_y >= floor_y
+		if hit_player or charge.position.y <= floor_y:
+			charge.position.y = closest_y if hit_player else floor_y
+			_spawn_explosion(charge.position)
+			feedback.emit("charge_blast")
+			if hit_player:
+				_damage_player(20)
 			charge.queue_free()
 			charges.remove_at(index)
-		elif charge.position.y < -11:
-			charge.queue_free()
-			charges.remove_at(index)
+
+func _seabed_height(x: float) -> float:
+	var nearest := seabed[0]
+	for tile in seabed:
+		if absf(x - tile.position.x) < absf(x - nearest.position.x):
+			nearest = tile
+	var local_x := clampf(x - nearest.position.x, -13.0, 13.0)
+	var left := floorf((local_x + 13.0) / 0.25) * 0.25 - 13.0
+	var right := minf(left + 0.25, 13.0)
+	var variant: int = nearest.get_meta("variant")
+	return lerpf(SEABED.height(left, variant), SEABED.height(right, variant), (local_x - left) / 0.25)
 
 func _remove_enemy(index: int) -> void:
 	var node: Node3D = enemies[index]["node"]
@@ -720,4 +757,8 @@ func _finish(success: bool, reason: String) -> void:
 	ended = true
 	if is_instance_valid(bomber_audio):
 		bomber_audio.stop()
+	for shot in torpedoes + enemy_torpedoes:
+		var projectile := shot["node"] as SUBMARINE
+		projectile.set_propulsion(0.0, true)
+		projectile.get_node("TorpedoSound").stop()
 	finished.emit(success, score, reason)

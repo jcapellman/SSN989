@@ -69,8 +69,10 @@ patrol. It travels across gently moving waves with a trailing surface wake.
 The archive also previews a 1970s Krivak I frigate, an Udaloy I
 destroyer, and a fictional future escort. These are representative class
 silhouettes, not exact individual refits; the Krivak did not exist in 1947.
-Only the WWII mission is playable, and surface depth-charge timing and targeting
-remain arcade abstractions rather than ship-mounted weapon simulations.
+Only the WWII mission is playable. Depth charges launch from the moving
+escort's stern and detonate on contact with the player or scrolling seabed;
+their timing remains an arcade abstraction. Both sides' torpedoes have animated
+propellers, bubble wakes, and launch and running sounds.
 Future craft have flattened hulls, swept wings, external modules and emissive
 reactor/energy details; they are deliberately fictional, not historical designs.
 Settings control synthesized music, sound effects, and optional Android haptic

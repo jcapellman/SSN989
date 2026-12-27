@@ -497,6 +497,71 @@ func _run() -> void:
 	patrol = main.screen
 	patrol.set_process(false)
 	await process_frame
+	var combat_events: Array[String] = []
+	patrol.feedback.connect(func(kind: String) -> void: combat_events.append(kind))
+	patrol.surface_ship.position.x = 24
+	patrol.charge_timer = 0
+	patrol._process(0.01)
+	check(patrol.charges.is_empty(), "offscreen escort does not release a depth charge")
+	patrol.surface_ship.position = Vector3(1, patrol.WATER_SURFACE_Y, -4)
+	patrol.charge_timer = 0
+	var release_channel: int = main.audio.next_effect
+	patrol._process(0.0)
+	var test_charge: Node3D = patrol.charges[0]
+	check(test_charge.position == patrol.surface_ship.position + Vector3(patrol.CHARGE_STERN_X, 0.3, 0), "depth charge originates at the escort stern")
+	check(combat_events.count("charge_drop") == 1, "depth charge release plays a sound")
+	check(main.audio.effects[release_channel].stream == main.audio.sounds["charge_drop"], "release audio goes through the effects mixer")
+	patrol.surface_ship.position.x -= 2
+	check(is_equal_approx(test_charge.position.x, 1 + patrol.CHARGE_STERN_X), "released charge no longer follows the ship")
+	var ground_y: float = patrol._seabed_height(test_charge.position.x)
+	test_charge.position.y = ground_y + 0.5
+	var blast_channel: int = main.audio.next_effect
+	patrol._update_charges(1.0)
+	check(patrol.charges.is_empty() and patrol.explosions.size() == 1 and is_equal_approx(patrol.explosions[0]["node"].position.y, ground_y), "depth charge explodes at the scrolling seabed height")
+	check(combat_events.count("charge_blast") == 1, "seabed detonation plays a sound")
+	check(main.audio.effects[blast_channel].stream == main.audio.sounds["charge_blast"], "seabed explosion uses the effects mixer")
+	for sound_name in ["charge_drop", "charge_blast", "torpedo_run", "fire"]:
+		var sound: AudioStreamWAV = main.audio.sounds[sound_name]
+		var energy := 0.0
+		for i in range(0, sound.data.size() / 2, 100):
+			energy += absf(float(sound.data.decode_s16(i * 2)) / 32767.0)
+		check(energy > 0.1, sound_name + " contains audible samples")
+	patrol._update_charges(1.0)
+	check(combat_events.count("charge_blast") == 1, "seabed detonation plays only once")
+	patrol._update_explosions(2.0)
+	patrol._spawn_charge()
+	test_charge = patrol.charges[0]
+	test_charge.position = patrol.player.position + Vector3(0, 3, -4)
+	patrol._update_charges(1.5)
+	check(patrol.hull == 80 and patrol.charges.is_empty() and combat_events.count("charge_blast") == 2, "falling charge hits on the side-view gameplay plane")
+	patrol.fire()
+	patrol._spawn_enemy()
+	patrol._fire_enemy_torpedo(patrol.enemies[0]["node"])
+	await create_timer(0.1).timeout
+	var player_shot = patrol.torpedoes[0]["node"]
+	var hostile_shot = patrol.enemy_torpedoes[0]["node"]
+	check(combat_events.count("fire") == 2, "player and enemy torpedo launches both play audio")
+	for shot in [player_shot, hostile_shot]:
+		var body := shot.get_child(0) as MeshInstance3D
+		check((body.mesh as CapsuleMesh).height * shot.scale.x < 9.2 * 0.1, "torpedo model is proportionate to the submarine")
+		check(shot.propellers.size() == 1 and shot.wakes.size() == 1 and shot.wakes[0].emitting and not shot.wakes[0].local_coords, "torpedo has an animated propeller and world-space bubble trail")
+		check(shot.get_node("TorpedoSound").stream == main.audio.sounds["torpedo_run"] and shot.get_node("TorpedoSound").playing, "torpedo plays a loop while moving")
+		check(is_zero_approx(db_to_linear(shot.get_node("TorpedoSound").volume_db)), "torpedo sound respects muted effects")
+		var before: float = shot.propellers[0].rotation.z
+		shot._process(0.1)
+		check(shot.propellers[0].rotation.z != before, "torpedo propeller rotates")
+	patrol.toggle_pause()
+	check(player_shot.propulsion_paused and hostile_shot.propulsion_paused and player_shot.wakes[0].speed_scale == 0 and player_shot.get_node("TorpedoSound").stream_paused, "pausing freezes torpedo sound, bubbles and propellers")
+	patrol.toggle_pause()
+	check(not player_shot.propulsion_paused and not player_shot.get_node("TorpedoSound").stream_paused, "resuming restores torpedo propulsion and audio")
+	patrol._update_torpedoes(5.0)
+	patrol._update_enemy_torpedoes(7.0)
+	await process_frame
+	check(not is_instance_valid(player_shot) and not is_instance_valid(hostile_shot), "expired torpedoes clean up their sounds and wakes")
+	main.start_patrol()
+	patrol = main.screen
+	patrol.set_process(false)
+	await process_frame
 	patrol.rng.seed = 1234
 	patrol.touch.firing = true
 	var scenery_covered := true

@@ -285,18 +285,38 @@ static func _batch_fittings(boat: Node3D) -> void:
 		fitted.material_override = materials[key]
 		boat.add_child(fitted)
 
-static func torpedo(hostile: bool = false) -> Node3D:
-	var node := Node3D.new()
+static func torpedo(hostile: bool = false) -> MOTION:
+	var node := MOTION.new()
+	node.scale = Vector3.ONE * 0.4
 	var mesh := CapsuleMesh.new()
-	mesh.radius = 0.25 if hostile else 0.16
-	mesh.height = 1.5
-	mesh.radial_segments = 8
-	mesh.rings = 4
+	mesh.radius = 0.20
+	mesh.height = 1.8
+	mesh.radial_segments = 16
+	mesh.rings = 8
 	var body := part(node, mesh, Vector3.ZERO, Color("#ffb05a") if hostile else Color("#cfdfc8"), Vector3(PI / 2.0, 0, 0))
 	if hostile:
 		var glow := body.material_override as StandardMaterial3D
 		glow.emission_enabled = true
 		glow.emission = Color("#ff772d")
+	for z in [-0.48, 0.45]:
+		var band := TorusMesh.new()
+		band.inner_radius = 0.19
+		band.outer_radius = 0.21
+		band.rings = 16
+		band.ring_segments = 6
+		part(node, band, Vector3(0, 0, z), Color("#66777a"), Vector3(PI / 2, 0, 0))
+	for side in [-1, 1]:
+		box(node, Vector3(0.18, 0.035, 0.35), Vector3(side * 0.22, 0, 0.65), Color("#718382"))
+		box(node, Vector3(0.035, 0.18, 0.35), Vector3(0, side * 0.22, 0.65), Color("#718382"))
+	_propulsor(node, Vector3(0, 0, 0.85), false, Color("#788a84"))
+	for child in node.get_children():
+		if child.name.begins_with("Propeller"):
+			child.scale = Vector3.ONE * 0.45
+		elif child is CPUParticles3D:
+			child.amount = 16
+			child.lifetime = 1.3
+			child.scale_amount_min = 0.25
+			child.scale_amount_max = 0.55
 	return node
 
 static func explosion() -> Node3D:
