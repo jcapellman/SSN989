@@ -20,6 +20,18 @@ const ENEMY_SPAWN_X := 23.0
 const CONVOY_LINE_X := -23.0
 const SCENERY_SPAN := 78.0
 const BOMB_LIMIT := 8
+const AIR_SPOT_CHANCE := 0.5
+const AIR_ARRIVAL_MIN := 4.0
+const AIR_ARRIVAL_MAX := 10.0
+const AIR_QUEUE_LIMIT := 3
+const AIR_AIM_ERROR := 2.5
+const BOMB_NOSE := 0.375
+const HULL_HALF_LENGTH := 4.4
+const HULL_HALF_HEIGHT := 0.55
+const DEBRIS_BUOYANCY := 3.0
+const SINKING_DEBRIS_LIFE := 5.0
+const FLOATING_DEBRIS_LIFE := 18.0
+const SURFACED_DEBRIS_LIFE := 12.0
 const WATER_SURFACE_Y := 9.6
 const VIEW_BOTTOM_Y := -12.0
 const MIN_SKY_HEIGHT := 2.4
@@ -63,8 +75,10 @@ var aircraft: Node3D
 var air_alert := -1.0
 var air_cooldown := 0.0
 var air_target_x := 0.0
-var air_drop_timer := 0.0
-var air_drops := 0
+# Wrecks spotted while another raid is underway wait their turn here.
+var air_queue: Array[float] = []
+var air_drop_x := 0.0
+var air_bomb_ready := false
 var seabed: Array[Node3D] = []
 var elapsed := 0.0
 var hull := 100
@@ -594,6 +608,8 @@ func _update_explosions(delta: float) -> void:
 			explosions.remove_at(index)
 
 func _break_vessel(vessel: Node3D) -> void:
+	# Fragments of one wreck share this record so only the first to surface can be spotted.
+	var wreck := {"spotted": false}
 	for child in vessel.find_children("*", "MeshInstance3D", true, false):
 		var piece := child as MeshInstance3D
 		if debris.size() >= DEBRIS_LIMIT:
@@ -616,24 +632,41 @@ func _break_vessel(vessel: Node3D) -> void:
 			"node": pivot,
 			"velocity": Vector3(cos(angle) * 3.0, sin(angle) * 2.5, rng.randf_range(-0.3, 0.3)),
 			"spin": Vector3(rng.randf_range(-0.8, 0.8), rng.randf_range(-0.8, 0.8), rng.randf_range(-1.2, 1.2)),
-			"buoyancy": -0.8 if hull_piece else 0.3,
-			"life": 5.0
+			"buoyancy": -0.8 if hull_piece else DEBRIS_BUOYANCY,
+			"life": SINKING_DEBRIS_LIFE if hull_piece else FLOATING_DEBRIS_LIFE,
+			"surfaced": false,
+			"bob": rng.randf_range(0, TAU),
+			"wreck": wreck
 		})
 
 func _update_debris(delta: float) -> void:
 	for index in range(debris.size() - 1, -1, -1):
 		var fragment: Dictionary = debris[index]
 		var node: Node3D = fragment["node"]
-		var velocity: Vector3 = fragment["velocity"]
-		velocity *= exp(-1.1 * delta)
-		velocity.y += float(fragment["buoyancy"]) * delta
-		fragment["velocity"] = velocity
-		node.position += velocity * delta
-		node.rotation += fragment["spin"] * delta
-		node.position.y = maxf(node.position.y, -10.5)
-		if node.position.y <= -10.5:
-			fragment["velocity"] = Vector3.ZERO
-			fragment["spin"] = Vector3.ZERO
+		if fragment["surfaced"]:
+			node.position.y = WATER_SURFACE_Y + 0.06 * sin(elapsed * 1.4 + float(fragment["bob"]))
+			fragment["spin"] *= exp(-1.5 * delta)
+			node.rotation += fragment["spin"] * delta
+		else:
+			var velocity: Vector3 = fragment["velocity"]
+			velocity *= exp(-1.1 * delta)
+			velocity.y += float(fragment["buoyancy"]) * delta
+			fragment["velocity"] = velocity
+			node.position += velocity * delta
+			node.rotation += fragment["spin"] * delta
+			node.position.y = maxf(node.position.y, -10.5)
+			if node.position.y <= -10.5:
+				fragment["velocity"] = Vector3.ZERO
+				fragment["spin"] = Vector3.ZERO
+			elif float(fragment["buoyancy"]) > 0 and node.position.y >= WATER_SURFACE_Y:
+				node.position.y = WATER_SURFACE_Y
+				fragment["surfaced"] = true
+				fragment["velocity"] = Vector3.ZERO
+				fragment["life"] = SURFACED_DEBRIS_LIFE
+				var wreck: Dictionary = fragment["wreck"]
+				if not wreck["spotted"]:
+					wreck["spotted"] = true
+					_alert_aircraft(node.position.x)
 		fragment["life"] -= delta
 		node.scale = Vector3.ONE * clampf(float(fragment["life"]), 0.0, 1.0)
 		if fragment["life"] <= 0:
@@ -707,17 +740,30 @@ func _destroy_enemy(index: int, scored: bool = true) -> void:
 		if kills == 5 or kills == 12:
 			hull = mini(100, hull + 30)
 	feedback.emit("sink")
-	_alert_aircraft()
 
-func _alert_aircraft() -> void:
-	if era != "ww2" or air_alert >= 0 or is_instance_valid(aircraft):
+## Surfaced wreckage may be spotted by a patrolling bomber, which then raids that spot.
+func _alert_aircraft(wreck_x: float, chance: float = AIR_SPOT_CHANCE) -> void:
+	if era != "ww2" or rng.randf() >= chance:
 		return
-	air_alert = maxf(3.0, air_cooldown)
-	air_target_x = player.position.x
+	if air_alert >= 0 or is_instance_valid(aircraft):
+		if air_queue.size() < AIR_QUEUE_LIMIT:
+			air_queue.append(wreck_x)
+		return
+	_schedule_raid(wreck_x)
+
+func _schedule_raid(wreck_x: float) -> void:
+	air_alert = maxf(rng.randf_range(AIR_ARRIVAL_MIN, AIR_ARRIVAL_MAX), air_cooldown)
+	air_target_x = wreck_x
 	feedback.emit("alarm")
+
+func _bomb_strikes(x: float, previous_y: float, y: float, target: Vector3) -> bool:
+	# Sweep the bomb's fall this frame against the target hull's side profile.
+	return absf(x - target.x) < HULL_HALF_LENGTH and y - BOMB_NOSE <= target.y + HULL_HALF_HEIGHT and previous_y + BOMB_NOSE >= target.y - HULL_HALF_HEIGHT
 
 func _update_air_raid(delta: float) -> void:
 	air_cooldown = maxf(0, air_cooldown - delta)
+	if air_alert < 0 and not is_instance_valid(aircraft) and not air_queue.is_empty():
+		_schedule_raid(air_queue.pop_front())
 	if air_alert >= 0:
 		air_alert -= delta
 		if air_alert <= 0:
@@ -732,20 +778,18 @@ func _update_air_raid(delta: float) -> void:
 			bomber_audio.max_distance = 100.0
 			aircraft.add_child(bomber_audio)
 			bomber_audio.play()
-			air_drops = 3
-			air_drop_timer = 0.0
+			air_bomb_ready = true
+			air_drop_x = air_target_x + rng.randf_range(-AIR_AIM_ERROR, AIR_AIM_ERROR)
 			air_cooldown = 12.0
 	if is_instance_valid(aircraft):
 		aircraft.position.x -= 12.0 * delta
-		air_drop_timer -= delta
-		if aircraft.position.x <= air_target_x + 2.5 and air_drops > 0 and air_drop_timer <= 0 and bombs.size() < BOMB_LIMIT:
+		if air_bomb_ready and aircraft.position.x <= air_drop_x and bombs.size() < BOMB_LIMIT:
 			var bomb: Node3D = MODELS.bomb()
 			bomb.position = aircraft.position + Vector3(0, -0.3, 0)
 			add_child(bomb)
 			bombs.append({"node": bomb, "speed": 1.0, "life": 8.0})
 			feedback.emit("bomb_drop")
-			air_drops -= 1
-			air_drop_timer = 0.25
+			air_bomb_ready = false
 		if aircraft.position.x < -27:
 			aircraft.queue_free()
 			aircraft = null
@@ -753,15 +797,24 @@ func _update_air_raid(delta: float) -> void:
 		var payload: Dictionary = bombs[index]
 		var bomb: Node3D = payload["node"]
 		payload["speed"] += 2.2 * delta
-		var previous := bomb.position
+		var previous_y := bomb.position.y
 		bomb.position.y -= payload["speed"] * delta
 		payload["life"] -= delta
-		var crossed_player := absf(bomb.position.x - player.position.x) < 1.2 and previous.y >= player.position.y and bomb.position.y <= player.position.y
-		if crossed_player or bomb.position.distance_to(player.position) < 1.2 or bomb.position.y < -10.0:
+		var hit_player := _bomb_strikes(bomb.position.x, previous_y, bomb.position.y, player.position)
+		var hit_enemy := -1
+		if not hit_player:
+			for enemy_index in range(enemies.size()):
+				if _bomb_strikes(bomb.position.x, previous_y, bomb.position.y, enemies[enemy_index]["node"].position):
+					hit_enemy = enemy_index
+					break
+		if hit_player or hit_enemy >= 0 or bomb.position.y - BOMB_NOSE <= _seabed_height(bomb.position.x):
 			_spawn_explosion(bomb.position)
 			feedback.emit("bomb")
-			if crossed_player or bomb.position.distance_to(player.position) < 1.2:
+			if hit_player:
 				_damage_player(30)
+			elif hit_enemy >= 0:
+				# Friendly fire: the Luftwaffe sinks its own boat; the player earns no credit.
+				_destroy_enemy(hit_enemy, false)
 			bomb.queue_free()
 			bombs.remove_at(index)
 		elif payload["life"] <= 0:
@@ -886,7 +939,7 @@ func _refresh_hud() -> void:
 		status.text = "PATROL PAUSED"
 		_set_hud_color(status, Color("#ffdf9e"))
 	elif air_alert >= 0:
-		status.text = "LUFTWAFFE ALERT %ds  •  Move away from your last position" % ceili(air_alert)
+		status.text = "LUFTWAFFE ALERT %ds  •  Bomber spotted the wreckage - steer clear" % ceili(air_alert)
 		_set_hud_color(status, Color("#ffbd65"))
 	elif is_instance_valid(aircraft) or not bombs.is_empty():
 		status.text = "AIR RAID  •  Avoid the falling bombs!"
