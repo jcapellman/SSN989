@@ -65,6 +65,11 @@ var suspended_particles: CPUParticles3D
 var surface_ship: Node3D
 var water_material: ShaderMaterial
 var wake_material: ShaderMaterial
+var sky_material: ShaderMaterial
+var beam_material: ShaderMaterial
+var bomber_stream: AudioStreamWAV
+var bomber_level := 0.7
+var bomber_audio: AudioStreamPlayer3D
 var sonar_timer := 0.0
 var sonar_cooldown := 0.0
 var silent_timer := 0.0
@@ -97,11 +102,23 @@ func _create_world() -> void:
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = environment
 	add_child(world_environment)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, -32, 0)
-	sun.light_energy = 0.8
-	sun.shadow_enabled = false
-	add_child(sun)
+	var moonlight := DirectionalLight3D.new()
+	moonlight.name = "Moonlight"
+	moonlight.rotation_degrees = Vector3(-48, -32, 0)
+	moonlight.light_color = Color("#afc9e3")
+	moonlight.light_energy = 0.8
+	moonlight.shadow_enabled = false
+	add_child(moonlight)
+	var sky := MeshInstance3D.new()
+	sky.name = "MoonlitSky"
+	var sky_mesh := QuadMesh.new()
+	sky_mesh.size = Vector2(60, 2.4)
+	sky.mesh = sky_mesh
+	sky.position = Vector3(0, WATER_SURFACE_Y + 1.2, -15)
+	sky_material = ShaderMaterial.new()
+	sky_material.shader = preload("res://art/moonlit_sky.gdshader")
+	sky.material_override = sky_material
+	add_child(sky)
 	var water := MODELS.box(self, Vector3(60, 0.2, 8), Vector3(0, 9.5, -4), Color("#629c9e"))
 	water.name = "WaterSurface"
 	var water_mesh := water.mesh as BoxMesh
@@ -112,6 +129,7 @@ func _create_world() -> void:
 	water_material.set_shader_parameter("water_detail", preload("res://art/water_detail.svg"))
 	water.material_override = water_material
 	suspended_particles = WATER_EFFECTS.create(self)
+	beam_material = get_node("Sunbeam0").material_override
 	surface_ship = SURFACE_SHIPS.create(era)
 	surface_ship.position = Vector3(-12, WATER_SURFACE_Y, -4)
 	add_child(surface_ship)
@@ -300,6 +318,8 @@ func _process(delta: float) -> void:
 	surface_ship.position.y = WATER_SURFACE_Y + 0.075 * sin(surface_ship.position.x * 1.7 + elapsed * 1.2) * sin(elapsed * 0.7)
 	water_material.set_shader_parameter("wave_time", elapsed)
 	wake_material.set_shader_parameter("wave_time", elapsed)
+	sky_material.set_shader_parameter("wave_time", elapsed)
+	beam_material.set_shader_parameter("wave_time", elapsed)
 	enemy_timer -= delta
 	charge_timer -= delta
 	fire_timer -= delta
@@ -370,6 +390,8 @@ func toggle_pause() -> void:
 	touch.reset_controls()
 	pause_button.text = "RESUME" if paused else "PAUSE"
 	suspended_particles.speed_scale = 0.0 if paused else 1.0
+	if is_instance_valid(bomber_audio):
+		bomber_audio.stream_paused = paused
 	player.set_propulsion(0.35 if silent_timer > 0 else 1.0, paused)
 	for enemy in enemies:
 		var boat := enemy["node"] as SUBMARINE
@@ -616,6 +638,13 @@ func _update_air_raid(delta: float) -> void:
 			aircraft = MODELS.bomber()
 			aircraft.position = Vector3(25, WATER_SURFACE_Y + 1.0, 0)
 			add_child(aircraft)
+			bomber_audio = AudioStreamPlayer3D.new()
+			bomber_audio.stream = bomber_stream
+			bomber_audio.volume_db = linear_to_db(bomber_level)
+			bomber_audio.unit_size = 40.0
+			bomber_audio.max_distance = 100.0
+			aircraft.add_child(bomber_audio)
+			bomber_audio.play()
 			air_drops = 3
 			air_drop_timer = 0.0
 			air_cooldown = 12.0
@@ -627,6 +656,7 @@ func _update_air_raid(delta: float) -> void:
 			bomb.position = aircraft.position + Vector3(0, -0.3, 0)
 			add_child(bomb)
 			bombs.append({"node": bomb, "speed": 1.0, "life": 8.0})
+			feedback.emit("bomb_drop")
 			air_drops -= 1
 			air_drop_timer = 0.25
 		if aircraft.position.x < -27:
@@ -688,4 +718,6 @@ func _finish(success: bool, reason: String) -> void:
 	if ended:
 		return
 	ended = true
+	if is_instance_valid(bomber_audio):
+		bomber_audio.stop()
 	finished.emit(success, score, reason)

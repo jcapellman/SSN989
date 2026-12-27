@@ -17,6 +17,8 @@ void fragment() {
 	float mapped_ripple = texture(water_detail, local_position.xz * 0.35 + vec2(wave_time * 0.025, wave_time * 0.01)).r;
 	NORMAL = relief_normal(NORMAL, VERTEX, mapped_ripple, 0.05);
 	ALBEDO = mix(vec3(0.12, 0.35, 0.38), vec3(0.35, 0.61, 0.60), clamp(0.2 + 0.15 * wave + 0.2 * foam + 0.3 * mapped_ripple, 0.0, 1.0));
+	float moon_glint = exp(-pow((local_position.x - 12.0) / 2.5, 2.0)) * smoothstep(0.25, 0.95, mapped_ripple);
+	EMISSION = vec3(0.25, 0.35, 0.43) * moon_glint * 0.35;
 	ROUGHNESS = 0.23 + 0.1 * (1.0 - foam);
 	SPECULAR = 0.6;
 }
