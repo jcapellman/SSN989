@@ -8,6 +8,7 @@ const TOUCH = preload("res://scripts/touch_controls.gd")
 const SEABED = preload("res://scripts/seabed.gd")
 const SUBMARINE = preload("res://scripts/submarine_motion.gd")
 const WATER_EFFECTS = preload("res://scripts/underwater_effects.gd")
+const SURFACE_SHIPS = preload("res://scripts/surface_ships.gd")
 const DURATION := 55.0
 const ENEMY_LIMIT := 10
 const TORPEDO_LIMIT := 16
@@ -20,14 +21,20 @@ const CONVOY_LINE_X := -23.0
 const SCENERY_SPAN := 78.0
 const BOMB_LIMIT := 8
 const WATER_SURFACE_Y := 9.6
+const SURFACE_SHIP_SPEED := 1.5
+const SURFACE_SHIP_BOW := 6.5
+const SURFACE_WAKE_END := 14.3
 const TORPEDO_CAPACITY := 24
 const TORPEDO_RELOAD := 3.0
 
 var player: SUBMARINE
 var camera: Camera3D
 var touch: Control
-var hud: Label
+var hud_values: Dictionary = {}
+var hull_bar: ProgressBar
+var hull_fill: StyleBoxFlat
 var status: Label
+var status_panel: PanelContainer
 var sonar_button: Button
 var silent_button: Button
 var pause_button: Button
@@ -55,6 +62,9 @@ var charge_timer := 7.0
 var fire_timer := 0.0
 var torpedo_ammo := TORPEDO_CAPACITY
 var suspended_particles: CPUParticles3D
+var surface_ship: Node3D
+var water_material: ShaderMaterial
+var wake_material: ShaderMaterial
 var sonar_timer := 0.0
 var sonar_cooldown := 0.0
 var silent_timer := 0.0
@@ -67,6 +77,7 @@ var player_profile: Dictionary
 var enemy_profile: Dictionary
 var player_class: String
 var enemy_class: String
+var era := "ww2"
 
 func _ready() -> void:
 	rng.randomize()
@@ -93,18 +104,27 @@ func _create_world() -> void:
 	add_child(sun)
 	var water := MODELS.box(self, Vector3(60, 0.2, 8), Vector3(0, 9.5, -4), Color("#629c9e"))
 	water.name = "WaterSurface"
-	var water_material := ShaderMaterial.new()
+	var water_mesh := water.mesh as BoxMesh
+	water_mesh.subdivide_width = 119
+	water_mesh.subdivide_depth = 15
+	water_material = ShaderMaterial.new()
 	water_material.shader = preload("res://art/water.gdshader")
 	water_material.set_shader_parameter("water_detail", preload("res://art/water_detail.svg"))
 	water.material_override = water_material
 	suspended_particles = WATER_EFFECTS.create(self)
-	var convoy_ship := Node3D.new()
-	convoy_ship.position = Vector3(-12, 8.6, -4)
-	convoy_ship.rotation.y = -PI / 2.0
-	add_child(convoy_ship)
-	MODELS.box(convoy_ship, Vector3(4.0, 1.1, 13.0), Vector3.ZERO, Color("#657571"))
-	MODELS.box(convoy_ship, Vector3(2.5, 1.6, 3.2), Vector3(0, 1.3, 1), Color("#8d9991"))
-	MODELS.box(convoy_ship, Vector3(0.25, 2.0, 0.25), Vector3(0, 2.9, 1), Color("#8d9991"))
+	surface_ship = SURFACE_SHIPS.create(era)
+	surface_ship.position = Vector3(-12, WATER_SURFACE_Y, -4)
+	add_child(surface_ship)
+	var wake := MeshInstance3D.new()
+	wake.name = "SurfaceWake"
+	var wake_mesh := QuadMesh.new()
+	wake_mesh.size = Vector2(8.0, 0.55)
+	wake.mesh = wake_mesh
+	wake.position = Vector3(10.3, 0.08, 4.1)
+	wake_material = ShaderMaterial.new()
+	wake_material.shader = preload("res://art/surface_wake.gdshader")
+	wake.material_override = wake_material
+	surface_ship.add_child(wake)
 	for i in range(3):
 		var tile: Node3D = SEABED.tile(i)
 		tile.position.x = -26.0 + i * 26.0
@@ -133,49 +153,153 @@ func _create_hud() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
 	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
-		margin.add_theme_constant_override(side, 16)
 	root.add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	margin.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	margin.offset_left = 190
+	margin.offset_right = -200
+	margin.offset_top = -170
+	margin.offset_bottom = -16
 	var layout := VBoxContainer.new()
 	layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.add_child(layout)
-	hud = Label.new()
-	hud.add_theme_font_size_override("font_size", 22)
-	hud.add_theme_color_override("font_color", Color("#e0f0d9"))
-	layout.add_child(hud)
+	layout.add_theme_constant_override("separation", 6)
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layout.add_child(spacer)
+	status_panel = PanelContainer.new()
+	status_panel.add_theme_stylebox_override("panel", _hud_style(Color(0.025, 0.12, 0.15, 0.68), Color("#467c7e")))
+	status_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layout.add_child(status_panel)
 	status = Label.new()
-	status.add_theme_font_size_override("font_size", 17)
-	status.text = "SARGO CLASS  •  Enemies approach from the right"
-	layout.add_child(status)
+	status.clip_text = true
+	status.add_theme_font_size_override("font_size", 16)
+	status.add_theme_color_override("font_color", Color("#b5ddd5"))
+	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status_panel.add_child(status)
+	var readouts := HBoxContainer.new()
+	readouts.add_theme_constant_override("separation", 6)
+	readouts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layout.add_child(readouts)
+	for item in [["TIME", "time"], ["HULL", "hull"], ["CONVOY", "convoy"], ["TORPEDOES", "torpedoes"], ["SUNK", "kills"], ["SCORE", "score"]]:
+		readouts.add_child(_readout(item[0], item[1]))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	layout.add_child(row)
 	sonar_button = Button.new()
 	sonar_button.custom_minimum_size = Vector2(170, 52)
+	_style_hud_button(sonar_button)
 	sonar_button.pressed.connect(use_sonar)
 	row.add_child(sonar_button)
 	silent_button = Button.new()
 	silent_button.custom_minimum_size = Vector2(200, 52)
+	_style_hud_button(silent_button)
 	silent_button.pressed.connect(use_silent)
 	row.add_child(silent_button)
 	pause_button = Button.new()
 	pause_button.text = "PAUSE"
 	pause_button.custom_minimum_size = Vector2(110, 52)
+	_style_hud_button(pause_button)
 	pause_button.pressed.connect(toggle_pause)
 	row.add_child(pause_button)
 	var exit_button := Button.new()
 	exit_button.text = "ABORT"
 	exit_button.custom_minimum_size = Vector2(100, 52)
+	_style_hud_button(exit_button)
 	exit_button.pressed.connect(func() -> void: _finish(false, "Patrol aborted."))
 	row.add_child(exit_button)
+	for button in [sonar_button, silent_button, pause_button, exit_button]:
+		touch.reserve_control(button)
 	_refresh_hud()
+
+func _hud_style(background: Color, border: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
+	return style
+
+func _readout(title: String, key: String) -> Control:
+	var panel := MarginContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_constant_override("margin_left", 6)
+	panel.add_theme_constant_override("margin_right", 6)
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_theme_constant_override("separation", 0)
+	panel.add_child(column)
+	var heading := Label.new()
+	heading.text = title
+	heading.add_theme_font_size_override("font_size", 12)
+	heading.add_theme_color_override("font_color", Color("#8abdb8"))
+	heading.add_theme_constant_override("outline_size", 2)
+	heading.add_theme_color_override("font_outline_color", Color("#081b20"))
+	column.add_child(heading)
+	var value := Label.new()
+	value.add_theme_font_size_override("font_size", 20)
+	value.add_theme_color_override("font_color", Color("#edf8e9"))
+	value.add_theme_constant_override("outline_size", 2)
+	value.add_theme_color_override("font_outline_color", Color("#081b20"))
+	column.add_child(value)
+	hud_values[key] = value
+	if key == "hull":
+		hull_bar = ProgressBar.new()
+		hull_bar.custom_minimum_size.y = 5
+		hull_bar.show_percentage = false
+		var bar_background := StyleBoxFlat.new()
+		bar_background.bg_color = Color("#173b3b")
+		hull_fill = StyleBoxFlat.new()
+		hull_fill.bg_color = Color("#7dd9b2")
+		hull_bar.add_theme_stylebox_override("background", bar_background)
+		hull_bar.add_theme_stylebox_override("fill", hull_fill)
+		column.add_child(hull_bar)
+	return panel
+
+func _style_hud_button(button: Button) -> void:
+	button.add_theme_font_size_override("font_size", 18)
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var background := Color("#12383d")
+		if state == "hover":
+			background = Color("#225459")
+		elif state == "pressed":
+			background = Color("#1b6460")
+		elif state == "disabled":
+			background = Color("#172a2c")
+		background.a = 0.8
+		var style := _hud_style(background, Color("#6aaba5"))
+		if state == "focus":
+			style.draw_center = false
+			style.border_color = Color("#f0e2b9")
+			style.set_border_width_all(2)
+		button.add_theme_stylebox_override(state, style)
+	button.add_theme_color_override("font_color", Color("#d8f2e8"))
+	button.add_theme_color_override("font_hover_color", Color.WHITE)
+	button.add_theme_color_override("font_pressed_color", Color.WHITE)
+	button.add_theme_color_override("font_disabled_color", Color("#9bb2ab"))
+
+func _set_hud_color(label: Label, color: Color) -> void:
+	if label.get_theme_color("font_color") != color:
+		label.add_theme_color_override("font_color", color)
 
 func _process(delta: float) -> void:
 	if ended or paused:
 		return
 	elapsed += delta
+	var viewport_size := get_viewport().get_visible_rect().size
+	var half_width := camera.size * 0.5 * viewport_size.x / maxf(viewport_size.y, 1.0)
+	surface_ship.position.x = wrapf(surface_ship.position.x - SURFACE_SHIP_SPEED * delta, -half_width - SURFACE_WAKE_END, half_width + SURFACE_SHIP_BOW)
+	surface_ship.position.y = WATER_SURFACE_Y + 0.075 * sin(surface_ship.position.x * 1.7 + elapsed * 1.2) * sin(elapsed * 0.7)
+	water_material.set_shader_parameter("wave_time", elapsed)
+	wake_material.set_shader_parameter("wave_time", elapsed)
 	enemy_timer -= delta
 	charge_timer -= delta
 	fire_timer -= delta
@@ -270,7 +394,7 @@ func _spawn_enemy() -> void:
 func _fire_enemy_torpedo(enemy: Node3D) -> void:
 	var projectile: Node3D = MODELS.torpedo(true)
 	projectile.position = enemy.position + Vector3(-4.3, 0, 0)
-	var direction := projectile.position.direction_to(player.position)
+	var direction := Vector3.LEFT
 	add_child(projectile)
 	projectile.look_at(projectile.position + direction, Vector3.BACK)
 	enemy_torpedoes.append({"node": projectile, "direction": direction, "life": 6.0})
@@ -368,22 +492,25 @@ func _update_enemy_torpedoes(delta: float) -> void:
 			node.queue_free()
 			enemy_torpedoes.remove_at(index)
 
-func _spawn_explosion(at: Vector3) -> void:
+func _spawn_explosion(at: Vector3, size: float = 1.0, duration: float = 1.1, follow_player: bool = false) -> void:
 	if explosions.size() >= EXPLOSION_LIMIT:
 		explosions[0]["node"].queue_free()
 		explosions.pop_front()
 	var blast: Node3D = MODELS.explosion()
 	blast.position = at
+	blast.scale = Vector3.ONE * size * 0.8
 	add_child(blast)
-	explosions.append({"node": blast, "elapsed": 0.0})
+	explosions.append({"node": blast, "elapsed": 0.0, "size": size, "duration": duration, "follow_player": follow_player})
 
 func _update_explosions(delta: float) -> void:
 	for index in range(explosions.size() - 1, -1, -1):
 		var effect: Dictionary = explosions[index]
 		effect["elapsed"] += delta
-		var progress := clampf(float(effect["elapsed"]) / 1.1, 0.0, 1.0)
+		var progress := clampf(float(effect["elapsed"]) / float(effect["duration"]), 0.0, 1.0)
 		var blast: Node3D = effect["node"]
-		blast.scale = Vector3.ONE * (0.8 + progress * 0.45)
+		blast.scale = Vector3.ONE * float(effect["size"]) * (0.8 + progress * 0.45)
+		if effect["follow_player"]:
+			blast.position = player.position + Vector3(0, 0, 0.8)
 		var sprite := blast.get_child(0) as Sprite3D
 		sprite.frame = mini(7, int(progress * 8))
 		sprite.modulate.a = minf(1.0, (1.0 - progress) * 4)
@@ -460,6 +587,7 @@ func _damage_player(amount: int, collision: bool = false) -> void:
 		return
 	hull = maxi(0, hull - amount)
 	invulnerable = 1.2
+	_spawn_explosion(player.position + Vector3(0, 0, 0.8), 0.22, 0.45, true)
 	feedback.emit("hit")
 
 func _destroy_enemy(index: int, scored: bool = true) -> void:
@@ -524,22 +652,37 @@ func _update_air_raid(delta: float) -> void:
 			bombs.remove_at(index)
 
 func _refresh_hud() -> void:
-	if not is_instance_valid(hud):
+	if hud_values.is_empty():
 		return
 	var tube_status := "EMPTY" if torpedo_ammo == 0 else ("%ds" % ceili(fire_timer) if fire_timer > 0 else "READY")
-	hud.text = "ESCORT %02ds   HULL %d%%   CONVOY %d/3   TORPEDOES %d/%d %s   SUNK %d   SCORE %d" % [ceili(maxf(0, DURATION - elapsed)), hull, convoy, torpedo_ammo, TORPEDO_CAPACITY, tube_status, kills, score]
+	hud_values["time"].text = "%02d SEC" % ceili(maxf(0, DURATION - elapsed))
+	hud_values["hull"].text = "%d%%" % hull
+	hud_values["convoy"].text = "%d / 3" % convoy
+	hud_values["torpedoes"].text = "%d / %d  %s" % [torpedo_ammo, TORPEDO_CAPACITY, tube_status]
+	hud_values["kills"].text = "%02d" % kills
+	hud_values["score"].text = "%06d" % score
+	hull_bar.value = hull
+	var hull_color := Color("#ff8670") if hull <= 30 else Color("#7dd9b2")
+	_set_hud_color(hud_values["hull"], hull_color)
+	if hull_fill.bg_color != hull_color:
+		hull_fill.bg_color = hull_color
+	_set_hud_color(hud_values["torpedoes"], Color("#ffbd65") if torpedo_ammo == 0 or fire_timer > 0 else Color("#edf8e9"))
 	sonar_button.text = "SONAR  %ds" % ceili(sonar_cooldown) if sonar_cooldown > 0 else "SONAR  [Q]"
 	silent_button.text = "SILENT  %ds" % ceili(silent_cooldown) if silent_cooldown > 0 else "SILENT  [F]"
 	sonar_button.disabled = sonar_cooldown > 0
 	silent_button.disabled = silent_cooldown > 0
+	status_panel.visible = paused or air_alert >= 0 or is_instance_valid(aircraft) or not bombs.is_empty()
 	if paused:
 		status.text = "PATROL PAUSED"
+		_set_hud_color(status, Color("#ffdf9e"))
 	elif air_alert >= 0:
-		status.text = "LUFTWAFFE ALERT  •  Air strike in %ds - move away from your last position!" % ceili(air_alert)
+		status.text = "LUFTWAFFE ALERT %ds  •  Move away from your last position" % ceili(air_alert)
+		_set_hud_color(status, Color("#ffbd65"))
 	elif is_instance_valid(aircraft) or not bombs.is_empty():
 		status.text = "AIR RAID  •  Avoid the falling bombs!"
+		_set_hud_color(status, Color("#ff8670"))
 	else:
-		status.text = "SARGO CLASS  •  Straight-running torpedoes - match the enemy's depth"
+		status.text = ""
 
 func _finish(success: bool, reason: String) -> void:
 	if ended:

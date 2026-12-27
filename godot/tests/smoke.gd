@@ -10,6 +10,20 @@ func check(condition: bool, message: String) -> void:
 		failures += 1
 		printerr("FAIL: ", message)
 
+func _ship_has_geometry_at(ship: Node3D, x: float, y: float) -> bool:
+	for part: MeshInstance3D in ship.find_children("*", "MeshInstance3D", true, false):
+		var arrays := part.mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		var count := indices.size() if not indices.is_empty() else vertices.size()
+		for i in range(0, count, 3):
+			var a := indices[i] if not indices.is_empty() else i
+			var b := indices[i + 1] if not indices.is_empty() else i + 1
+			var c := indices[i + 2] if not indices.is_empty() else i + 2
+			if Geometry3D.ray_intersects_triangle(Vector3(x, y, 3), Vector3(0, 0, -1), part.transform * vertices[a], part.transform * vertices[b], part.transform * vertices[c]) != null:
+				return true
+	return false
+
 func _run() -> void:
 	var main = load("res://main.tscn").instantiate()
 	main.save_path = "user://ssn989-native-smoke-test-%d.cfg" % OS.get_process_id()
@@ -68,6 +82,13 @@ func _run() -> void:
 		check(list.size() == 4, "archive displays four stages in each era")
 		check(main.screen.find_children("*", "LinkButton", true, false).is_empty(), "native archive does not show reference links")
 		check(not main.screen.find_children("*", "ScrollContainer", true, false).is_empty(), "archive has a scrollable fleet list")
+		var surface_buttons: Array[Node] = main.screen.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text == "VIEW SURFACE SHIP")
+		check(surface_buttons.size() == 1 and main.screen.get_global_rect().encloses(surface_buttons[0].get_global_rect()), "each era exposes a visible surface ship preview")
+		if not surface_buttons.is_empty():
+			await _click_button(surface_buttons[0])
+			var ships: Array[Node] = main.screen.find_children("SurfaceShip", "Node3D", true, false)
+			check(ships.size() == 1 and ships[0].get_meta("era") == main.fleet["campaigns"][campaign_index]["id"], "surface preview loads the selected era's ship")
+			await _click_button(main.screen.find_children("*", "Button", true, false)[0])
 		var model_buttons: Array[Node] = main.screen.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text == "VIEW 3D MODEL")
 		check(not model_buttons.is_empty(), "each campaign offers 3D vessel previews")
 		if not model_buttons.is_empty():
@@ -81,6 +102,27 @@ func _run() -> void:
 			check(main.screen.get_global_rect().encloses(tabs[campaign_index + 2].get_global_rect()), "era tab is visible")
 			await _click_button(tabs[campaign_index + 2])
 	var models = load("res://scripts/models.gd")
+	var surface_ships = load("res://scripts/surface_ships.gd")
+	var block := Node3D.new()
+	surface_ships._sloped_block(block, Vector3.ZERO, Vector3(2, 1, 1), 0.1, Color.WHITE)
+	check(not block.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].is_empty(), "sloped ship fittings are indexed for batched rendering")
+	block.free()
+	for era in surface_ships.ERAS:
+		var ship: Node3D = surface_ships.create(era)
+		var hull := ship.get_node("HullSectionSurface") as MeshInstance3D
+		var hull_data: Array = hull.mesh.surface_get_arrays(0)
+		var first_normal: Vector3 = hull_data[Mesh.ARRAY_NORMAL][0]
+		check(first_normal.z > 0.0, "surface ship hull faces the camera for " + era)
+		check(ship.get_child_count() >= 3 and ship.get_child_count() <= 12, "surface ship has detailed, batched geometry for " + era)
+		check(ship.get_meta("vessel_name") == surface_ships.ERAS[era]["name"], "surface ship retains its era-specific identity")
+		if era == "ww2":
+			check(_ship_has_geometry_at(ship, -1.4, 1.03), "WWII mast connects to its superstructure")
+		elif era == "modern":
+			check(_ship_has_geometry_at(ship, -0.35, 1.19), "modern mast connects to its superstructure")
+			check(_ship_has_geometry_at(ship, -3.8, 0.4), "raised modern gun has a supporting platform")
+		elif era == "future":
+			check(_ship_has_geometry_at(ship, 0.0, 1.12), "future mast connects to its superstructure")
+		ship.free()
 	var explosion_image: Image = load("res://art/explosion.svg").get_image()
 	if explosion_image.is_compressed():
 		explosion_image.decompress()
@@ -149,6 +191,46 @@ func _run() -> void:
 	await process_frame
 	var patrol = main.screen
 	patrol.set_process(false)
+	await process_frame
+	var viewport_rect := root.get_visible_rect()
+	for value in patrol.hud_values.values():
+		check(viewport_rect.encloses(value.get_global_rect()) and value.size.x > 0 and value.size.y > 0, "patrol readout is visible within the viewport")
+		check(value.get_global_rect().position.y > viewport_rect.size.y * 0.5 and value.get_global_rect().position.x >= 190 and value.get_global_rect().end.x <= viewport_rect.size.x - 200, "patrol readouts stay at the bottom between the touch controls")
+		check(value.get_parent().get_parent() is MarginContainer, "patrol metrics have no individual boxes")
+	var abort_button: Button = patrol.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text == "ABORT")[0]
+	var controls_center: float = (patrol.sonar_button.get_global_rect().position.x + abort_button.get_global_rect().end.x) / 2.0
+	var available_center: float = patrol.sonar_button.get_parent().get_global_rect().get_center().x
+	check(is_equal_approx(controls_center, available_center), "patrol action buttons are centered between touch controls")
+	for button in [patrol.sonar_button, patrol.silent_button, patrol.pause_button, abort_button]:
+		check(viewport_rect.encloses(button.get_global_rect()) and button.size.x >= 48 and button.size.y >= 48, "patrol action button has a visible touch target (%s in %s; status %s; readout %s)" % [button.get_global_rect(), viewport_rect, patrol.status.get_global_rect(), patrol.hud_values["time"].get_global_rect()])
+		var hud_touch := InputEventScreenTouch.new()
+		hud_touch.index = 20
+		hud_touch.pressed = true
+		hud_touch.position = button.get_global_rect().get_center()
+		patrol.touch._input(hud_touch)
+		check(patrol.touch.stick_id == -1 and not patrol.touch.firing, "pressing a HUD control does not trigger steering or fire")
+	var stick_touch := InputEventScreenTouch.new()
+	stick_touch.index = 21
+	stick_touch.pressed = true
+	stick_touch.position = Vector2(100, 550)
+	patrol.touch._input(stick_touch)
+	var extra_touch := InputEventScreenTouch.new()
+	extra_touch.index = 22
+	extra_touch.pressed = true
+	extra_touch.position = patrol.sonar_button.get_global_rect().get_center()
+	patrol.touch._input(extra_touch)
+	check(patrol.touch.stick_id == 21 and not patrol.touch.firing, "a HUD touch preserves an active steering touch")
+	patrol.touch.reset_controls()
+	check(not patrol.status_panel.visible and patrol.status.text.is_empty(), "normal patrol has no instruction line")
+	await _click_button(patrol.pause_button)
+	check(patrol.paused and patrol.status_panel.visible and patrol.status.text == "PATROL PAUSED", "HUD pause button responds and shows a pause alert")
+	await _click_button(patrol.pause_button)
+	check(not patrol.paused, "HUD resume button responds to pointer input")
+	patrol.hull = 20
+	patrol._refresh_hud()
+	check(patrol.hull_bar.value == 20 and patrol.hull_fill.bg_color == Color("#ff8670"), "HUD highlights critical hull damage")
+	patrol.hull = 100
+	patrol._refresh_hud()
 	check(patrol.seabed[0].find_children("*", "MultiMeshInstance3D", true, false).size() == 2, "seabed includes instanced pebbles and seaweed")
 	check(patrol.find_children("Sunbeam*", "MeshInstance3D", false, false).size() == 5 and patrol.suspended_particles.amount == 100, "underwater atmosphere includes bounded beams and suspended particles")
 	var ground_material := patrol.seabed[0].get_child(0).material_override as ShaderMaterial
@@ -163,17 +245,28 @@ func _run() -> void:
 		tail_energy += absf(float(boom.data.decode_s16(sample * 2)) / 32767.0)
 	check(boom.get_length() > 1.5 and tail_energy > 0.1, "explosion sound includes a sustained noisy rumble")
 	check(patrol.player != null and patrol.camera.current, "patrol creates a 3D world and camera")
+	check(patrol.get_node("SurfaceShip").get_meta("era") == "ww2", "WWII patrol uses its period surface ship")
 	check(patrol.camera.projection == Camera3D.PROJECTION_ORTHOGONAL and patrol.camera.position.z > 0, "camera shows a side-on view")
 	check(patrol.player.position.x < 0 and is_zero_approx(patrol.player.position.z), "player starts on the left gameplay plane")
 	var rock_x: float = patrol.seabed[0].position.x
+	var ship_x: float = patrol.surface_ship.position.x
+	var water_mesh := patrol.get_node("WaterSurface").mesh as BoxMesh
+	check(water_mesh.subdivide_width > 0 and water_mesh.subdivide_depth > 0, "water surface has enough geometry for waves")
+	check(patrol.surface_ship.has_node("SurfaceWake"), "moving surface ship has a trailing wake")
 	var start_position: Vector3 = patrol.player.position
 	patrol.touch.steering = Vector2(1, -1)
 	patrol._process(0.1)
 	check(patrol.player.position.x > start_position.x and patrol.player.position.y > start_position.y and patrol.player.position.z == 0, "steering moves right and up in the side view")
 	patrol.touch.steering = Vector2.ZERO
 	check(patrol.seabed[0].position.x != rock_x, "seabed scrolls during patrol")
+	check(patrol.surface_ship.position.x < ship_x and patrol.water_material.get_shader_parameter("wave_time") > 0.0, "surface ship and waves move during patrol")
+	var half_width: float = patrol.camera.size * 0.5 * viewport_rect.size.x / viewport_rect.size.y
+	patrol.surface_ship.position.x = -half_width - patrol.SURFACE_WAKE_END + 0.01
+	patrol._process(0.1)
+	check(patrol.surface_ship.position.x > half_width + patrol.SURFACE_SHIP_BOW - 1.0, "surface ship wraps after the wake leaves the view")
+	patrol.surface_ship.position.x = ship_x
 	patrol.fire()
-	check(patrol.torpedo_ammo == 23 and patrol.fire_timer == 3.0 and "TORPEDOES 23/24" in patrol.hud.text, "firing consumes one torpedo and shows the three-second reload")
+	check(patrol.torpedo_ammo == 23 and patrol.fire_timer == 3.0 and patrol.hud_values["torpedoes"].text == "23 / 24  3s", "firing consumes one torpedo and shows the three-second reload")
 	patrol.fire()
 	check(patrol.torpedo_ammo == 23 and patrol.torpedoes.size() == 1, "holding fire cannot bypass the reload")
 	var shot_start: Vector3 = patrol.torpedoes[0]["node"].position
@@ -201,20 +294,25 @@ func _run() -> void:
 	check(patrol.torpedoes.is_empty() and patrol.torpedo_ammo == 0, "empty magazine prevents firing")
 	patrol.torpedo_ammo = 23
 	var sonar_channel: int = main.audio.next_effect
-	patrol.use_sonar()
+	await _click_button(patrol.sonar_button)
 	check(patrol.sonar_timer == 7.0 and patrol.sonar_cooldown == 9.0, "sonar starts and has cooldown")
+	check(patrol.sonar_button.disabled and "9s" in patrol.sonar_button.text, "sonar HUD shows and enforces cooldown")
 	check(main.audio.effects[sonar_channel].stream == main.audio.sounds["sonar"], "sonar triggers a sound effect")
 	patrol.sonar_timer = 3.0
 	patrol.use_sonar()
 	check(patrol.sonar_timer == 3.0, "sonar cannot be reused during cooldown")
-	patrol.use_silent()
+	await _click_button(patrol.silent_button)
 	check(patrol.silent_timer == 6.0 and patrol.silent_cooldown == 18.0, "silent running starts")
+	check(patrol.silent_button.disabled and "18s" in patrol.silent_button.text, "silent-running HUD shows and enforces cooldown")
 	patrol.toggle_pause()
 	var paused_elapsed: float = patrol.elapsed
 	var paused_propeller: float = patrol.player.propellers[0].rotation.z
+	var paused_ship: Vector3 = patrol.surface_ship.position
+	var paused_wave: float = patrol.water_material.get_shader_parameter("wave_time")
 	patrol._process(0.5)
 	patrol.player._process(0.5)
 	check(patrol.elapsed == paused_elapsed, "paused patrol does not advance")
+	check(patrol.surface_ship.position == paused_ship and patrol.water_material.get_shader_parameter("wave_time") == paused_wave and patrol.wake_material.get_shader_parameter("wave_time") == paused_wave, "pause freezes surface ship, waves, and wake")
 	check(patrol.player.propellers[0].rotation.z == paused_propeller and patrol.player.wakes[0].speed_scale == 0, "pause freezes propulsion and bubble simulation")
 	check(patrol.suspended_particles.speed_scale == 0, "pause freezes suspended particles")
 	patrol.toggle_pause()
@@ -237,6 +335,8 @@ func _run() -> void:
 	patrol._update_torpedoes(0.1)
 	check(patrol.enemies.is_empty() and patrol.score == 100, "torpedo sinks an enemy and scores")
 	check(patrol.air_alert >= 3 and patrol.air_target_x == patrol.player.position.x, "a sinking warns the Luftwaffe of the player's last location")
+	patrol._refresh_hud()
+	check(patrol.status_panel.visible and "LUFTWAFFE ALERT" in patrol.status.text and viewport_rect.encloses(patrol.status.get_global_rect()), "HUD displays the air-raid warning within the viewport")
 	check(main.audio.effects[posmod(main.audio.next_effect - 2, main.audio.effects.size())].stream == boom, "sinking plays the explosion sound through the settings-controlled audio")
 	check(patrol.explosions.size() == 1 and patrol.explosions[0]["node"].get_child(0) is Sprite3D, "sinking an enemy creates a sprite explosion")
 	check(patrol.debris.size() > 4, "sinking a boat breaks its hull and fittings into actual mesh debris")
@@ -256,27 +356,43 @@ func _run() -> void:
 	check(patrol.debris.is_empty(), "debris cleans up after its lifetime")
 	patrol._spawn_enemy()
 	enemy = patrol.enemies[0]["node"]
-	enemy.position = patrol.player.position + Vector3(12, 0, 0)
+	enemy.position = patrol.player.position + Vector3(12, 3, 0)
 	patrol.enemies[0]["fire_timer"] = 0.0
 	patrol._update_enemies(0.0)
 	check(patrol.enemy_torpedoes.size() == 1, "an in-range U-boat fires a torpedo")
 	check(patrol.enemies[0]["fire_timer"] <= 3.5, "U-boat reload is faster")
 	if not patrol.enemy_torpedoes.is_empty():
-		check(patrol.enemy_torpedoes[0]["direction"].x < 0, "enemy torpedo travels towards the player")
+		check(patrol.enemy_torpedoes[0]["direction"] == Vector3.LEFT, "enemy torpedo fires straight at the U-boat's depth, not toward the player")
 		var before_pause: Vector3 = patrol.enemy_torpedoes[0]["node"].position
 		patrol.toggle_pause()
 		patrol._process(0.5)
 		check(patrol.enemy_torpedoes[0]["node"].position == before_pause, "enemy torpedoes pause with the patrol")
 		patrol.toggle_pause()
-		patrol.player.position.y += 4.0
 		patrol._update_enemy_torpedoes(1.0)
-		check(patrol.hull == 100 and not patrol.enemy_torpedoes.is_empty(), "moving out of a torpedo's path avoids damage")
+		check(patrol.hull == 100 and not patrol.enemy_torpedoes.is_empty() and patrol.enemy_torpedoes[0]["node"].position.y == before_pause.y, "torpedo stays at launch depth and misses a player at another depth")
 		patrol._update_enemy_torpedoes(6.0)
 		check(patrol.enemy_torpedoes.is_empty(), "missed enemy torpedoes expire")
-		patrol.player.position.y -= 4.0
+		enemy.position.y = patrol.player.position.y
 		patrol._fire_enemy_torpedo(enemy)
 		patrol._update_enemy_torpedoes(1.0)
 		check(patrol.enemy_torpedoes.is_empty() and patrol.hull == 85, "enemy torpedo hits once and damages hull")
+		check(patrol.explosions.size() == 1 and patrol.explosions[0]["follow_player"], "weapon hit creates an explosion on the player's hull")
+		if not patrol.explosions.is_empty():
+			var impact: Node3D = patrol.explosions[0]["node"]
+			check(impact.scale.x < 0.3, "player impact is smaller than a sinking explosion")
+			patrol._damage_player(15)
+			check(patrol.explosions.size() == 1, "invulnerability suppresses duplicate damage explosions")
+			patrol.toggle_pause()
+			patrol._process(0.2)
+			check(patrol.explosions[0]["elapsed"] == 0.0, "player impact animation pauses")
+			patrol.toggle_pause()
+			var impact_start: Vector3 = patrol.player.position
+			patrol.player.position.x += 0.5
+			patrol._update_explosions(0.2)
+			check(impact.position == patrol.player.position + Vector3(0, 0, 0.8) and impact.get_child(0).frame > 0, "impact animates and follows the moving hull")
+			patrol.player.position = impact_start
+			patrol._update_explosions(0.3)
+			check(patrol.explosions.is_empty(), "subtle player impact quickly fades and cleans up")
 	patrol._remove_enemy(0)
 	patrol.hull = 100
 	patrol.invulnerable = 0
@@ -286,6 +402,7 @@ func _run() -> void:
 	patrol.invulnerable = 1.0
 	patrol._update_enemies(0.0)
 	check(patrol.hull == 20 and patrol.enemies.is_empty(), "ramming removes 80 percent hull even during weapon invulnerability")
+	check(patrol.explosions.any(func(effect: Dictionary) -> bool: return effect["follow_player"]), "submarine collision also creates a player hull impact")
 	patrol.hull = 100
 	patrol.invulnerable = 0
 	patrol._spawn_enemy()
