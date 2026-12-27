@@ -108,10 +108,13 @@ The scrolling seabed has layered sediment, rippled sand, rock shelves, pebbles,
 kelp, and wreck fragments, lit by moving caustics, sunbeams, and suspended
 particles under a moonlit sky.
 
-Sinking a boat in a WWII patrol reveals your last position to the Luftwaffe: a
-three-second warning precedes a bomber pass dropping three bombs around that
-location. This mechanic belongs to the game's alternate-history scenario, not a
-claim about real 1939 operations.
+Sinking a boat in a WWII patrol leaves buoyant wreckage that floats to the
+surface. A patrolling Luftwaffe bomber has an even chance of spotting it and
+arrives 4–10 seconds later to drop a single bomb near the wreckage, with some
+aiming error. Wreckage spotted while another raid is underway brings its own
+bomber once the sky clears. The bomb can strike any hull in its path, including German
+U-boats, which sink without crediting your score. This mechanic belongs to the
+game's alternate-history scenario, not a claim about real 1939 operations.
 
 The patrol view extends upward to fit the current escort's tallest mast, keeping the
 seabed on the bottom edge.

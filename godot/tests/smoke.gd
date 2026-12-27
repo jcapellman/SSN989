@@ -338,7 +338,15 @@ func _run() -> void:
 	enemy.position.y = patrol.player.position.y
 	patrol._update_torpedoes(0.1)
 	check(patrol.enemies.is_empty() and patrol.score == 100, "torpedo sinks an enemy and scores")
-	check(patrol.air_alert >= 3 and patrol.air_target_x == patrol.player.position.x, "a sinking warns the Luftwaffe of the player's last location")
+	check(patrol.air_alert < 0, "a sinking does not summon a bomber before its debris surfaces")
+	patrol._alert_aircraft(3.0, 0.0)
+	check(patrol.air_alert < 0, "a bomber can fail to spot surfaced wreckage")
+	patrol._alert_aircraft(3.0, 1.0)
+	check(patrol.air_alert >= patrol.AIR_ARRIVAL_MIN and patrol.air_alert <= patrol.AIR_ARRIVAL_MAX and patrol.air_target_x == 3.0, "a spotting bomber arrives after a random delay to raid the wreckage")
+	patrol._alert_aircraft(6.0, 0.0)
+	patrol._alert_aircraft(-4.0, 1.0)
+	check(patrol.air_queue == [-4.0] and patrol.air_target_x == 3.0, "wreckage surfacing during a raid still gets its own spotting chance and waits its turn")
+	patrol.air_queue.clear()
 	patrol._refresh_hud()
 	check(patrol.status_panel.visible and "LUFTWAFFE ALERT" in patrol.status.text and viewport_rect.encloses(patrol.status.get_global_rect()), "HUD displays the air-raid warning within the viewport")
 	check(main.audio.effects[posmod(main.audio.next_effect - 2, main.audio.effects.size())].stream == boom, "sinking plays the explosion sound through the settings-controlled audio")
@@ -348,7 +356,7 @@ func _run() -> void:
 	patrol.toggle_pause()
 	patrol._process(0.4)
 	check(patrol.explosions[0]["elapsed"] == 0.0, "explosion animation pauses")
-	check(patrol.air_alert >= 3, "air strike countdown pauses")
+	check(patrol.air_alert >= patrol.AIR_ARRIVAL_MIN, "air strike countdown pauses")
 	patrol.toggle_pause()
 	patrol._update_explosions(0.3)
 	check(patrol.explosions[0]["node"].get_child(0).frame > 0, "explosion sprite advances animation frames")
@@ -356,7 +364,14 @@ func _run() -> void:
 	check(patrol.debris[0]["node"].position != debris_start, "wreckage drifts and tumbles after destruction")
 	patrol._update_explosions(0.9)
 	check(patrol.explosions.is_empty(), "explosion is removed after fading")
-	patrol._update_debris(5.0)
+	var floater: Dictionary = patrol.debris.filter(func(fragment: Dictionary) -> bool: return fragment["buoyancy"] > 0)[0]
+	for tick in range(600):
+		patrol._update_debris(1.0 / 60.0)
+		if floater["surfaced"]:
+			break
+	check(floater["surfaced"] and absf(floater["node"].position.y - patrol.WATER_SURFACE_Y) < 0.1 and floater["wreck"]["spotted"], "buoyant wreckage floats up to the surface where it can be spotted")
+	for tick in range(8):
+		patrol._update_debris(5.0)
 	check(patrol.debris.is_empty(), "debris cleans up after its lifetime")
 	patrol._spawn_enemy()
 	enemy = patrol.enemies[0]["node"]
@@ -461,10 +476,12 @@ func _run() -> void:
 	patrol = main.screen
 	patrol.set_process(false)
 	await process_frame
-	patrol._alert_aircraft()
 	var reported_x: float = patrol.player.position.x
+	patrol._alert_aircraft(reported_x, 1.0)
 	patrol.player.position.x = 0.0
-	for tick in range(31):
+	for tick in range(101):
+		if is_instance_valid(patrol.aircraft):
+			break
 		patrol._update_air_raid(0.1)
 	await process_frame
 	check(is_instance_valid(patrol.aircraft) and patrol.aircraft.position.y > patrol.WATER_SURFACE_Y, "bomber flies above the water surface")
@@ -475,10 +492,10 @@ func _run() -> void:
 	for tick in range(35):
 		patrol._update_air_raid(0.1)
 	await create_timer(0.1).timeout
-	check(is_instance_valid(patrol.aircraft) and not patrol.bombs.is_empty(), "a warned aircraft pass drops bombs")
-	check(drop_events.count("bomb_drop") == 3 and main.audio.sounds["bomb_drop"] != main.audio.sounds["bomb"], "each bomb release has a separate sound from detonation")
+	check(is_instance_valid(patrol.aircraft) and patrol.bombs.size() == 1, "a bomber pass drops a single bomb")
+	check(drop_events.count("bomb_drop") == 1 and main.audio.sounds["bomb_drop"] != main.audio.sounds["bomb"], "the bomb release has a separate sound from detonation")
 	if not patrol.bombs.is_empty():
-		check(absf(patrol.bombs[0]["node"].position.x - reported_x) <= 2.5, "bombs target the reported location, not the moved player")
+		check(absf(patrol.bombs[0]["node"].position.x - reported_x) <= patrol.AIR_AIM_ERROR + 1.2, "the bomb targets the spotted wreckage with aiming error")
 		var bomb_position: Vector3 = patrol.bombs[0]["node"].position
 		var aircraft_position: Vector3 = patrol.aircraft.position
 		patrol.toggle_pause()
@@ -491,12 +508,42 @@ func _run() -> void:
 		patrol._update_air_raid(0.1)
 		check(patrol.hull == 70, "air-dropped bombs explode and damage the player")
 		check(main.audio.effects[posmod(main.audio.next_effect - 2, main.audio.effects.size())].stream == main.audio.sounds["bomb"], "bomb detonation plays an explosion effect")
+		patrol.invulnerable = 0.0
+		var stern_bomb: Node3D = patrol.MODELS.bomb()
+		patrol.add_child(stern_bomb)
+		stern_bomb.position = patrol.player.position + Vector3(-3.8, 1.2, 0)
+		patrol.bombs.append({"node": stern_bomb, "speed": 10.0, "life": 8.0})
+		patrol._update_air_raid(0.1)
+		check(patrol.hull == 70 - 30 and patrol.bombs.is_empty(), "a falling bomb striking the hull end is detected between frames")
+		patrol.invulnerable = 0.0
+		var clear_bomb: Node3D = patrol.MODELS.bomb()
+		patrol.add_child(clear_bomb)
+		clear_bomb.position = patrol.player.position + Vector3(5.0, 1.2, 0)
+		patrol.bombs.append({"node": clear_bomb, "speed": 10.0, "life": 8.0})
+		patrol._update_air_raid(0.1)
+		check(patrol.hull == 40 and patrol.bombs.size() == 1, "a bomb clear of the hull falls past the submarine")
+		patrol.bombs[0]["node"].queue_free()
+		patrol.bombs.clear()
+		patrol._spawn_enemy()
+		var bombed: Node3D = patrol.enemies[0]["node"]
+		bombed.position = Vector3(10.0, 2.0, 0)
+		var own_goal: Node3D = patrol.MODELS.bomb()
+		patrol.add_child(own_goal)
+		own_goal.position = bombed.position + Vector3(2.0, 0.8, 0)
+		patrol.bombs.append({"node": own_goal, "speed": 10.0, "life": 8.0})
+		var score_before: int = patrol.score
+		var kills_before: int = patrol.kills
+		patrol._update_air_raid(0.1)
+		check(patrol.enemies.is_empty() and patrol.score == score_before and patrol.kills == kills_before and patrol.hull == 40, "German bombs can sink German boats without crediting the player")
 	var departing_audio: AudioStreamPlayer3D = patrol.bomber_audio
 	for tick in range(100):
 		patrol._update_air_raid(0.1)
 	check(not is_instance_valid(patrol.aircraft) and patrol.bombs.is_empty(), "aircraft and bombs leave or expire after a pass")
 	await process_frame
 	check(not is_instance_valid(departing_audio), "departing aircraft cleans up its engine audio")
+	patrol.air_queue.append(-6.0)
+	patrol._update_air_raid(0.1)
+	check(patrol.air_queue.is_empty() and patrol.air_alert > 0 and patrol.air_target_x == -6.0, "wreckage spotted during a raid summons its own bomber once the sky clears")
 	main.start_patrol()
 	patrol = main.screen
 	patrol.set_process(false)
@@ -586,12 +633,16 @@ func _run() -> void:
 		if patrol.ended:
 			break
 		if not patrol.enemies.is_empty():
-			patrol.player.position.y = patrol.enemies[0]["node"].position.y
+			var nearest: Node3D = patrol.enemies[0]["node"]
+			for contact in patrol.enemies:
+				if contact["node"].position.x < nearest.position.x:
+					nearest = contact["node"]
+			patrol.player.position.y = nearest.position.y
 		else:
 			patrol.player.position.y = 6.0
-		var cruise_x := 8.0
-		if not patrol.bombs.is_empty():
-			cruise_x = -12.0 if patrol.air_target_x > -2.0 else 8.0
+		var cruise_x := -12.0
+		if not patrol.bombs.is_empty() and patrol.air_target_x <= -2.0:
+			cruise_x = 4.0
 		for charge in patrol.charges:
 			if absf(charge.position.x - cruise_x) < 2.0 and absf(charge.position.y - patrol.player.position.y) < 3.0:
 				cruise_x -= 4.0
