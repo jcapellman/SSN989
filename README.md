@@ -27,7 +27,7 @@ match a U-boat's depth before firing.
 The patrol carries 24 torpedoes, with a three-second interval between launches;
 the HUD shows remaining ammunition and reload status.
 Stop enemy boats before three pass the convoy and survive 55 seconds.
-U-boats launch straight-running orange torpedoes to the left at their own depth;
+U-boats launch straight-running steel-gray torpedoes to the left at their own depth;
 change depth to avoid their path.
 They reload in 2.5–3.5 seconds. Ramming a submarine costs 80 hull points, even
 while temporarily protected from weapon damage.
@@ -72,7 +72,12 @@ silhouettes, not exact individual refits; the Krivak did not exist in 1947.
 Only the WWII mission is playable. Depth charges launch from the moving
 escort's stern and detonate on contact with the player or scrolling seabed;
 their timing remains an arcade abstraction. Both sides' torpedoes have animated
-propellers, bubble wakes, and launch and running sounds.
+propellers, bubble wakes, and launch and running sounds. Their representative
+WWII speeds use the same compressed arcade scale: 8.75 and 8 knots submerged
+for the Sargo and Type VIIB, and 46 and 44 knots for the Mark 14 and G7a
+torpedoes at their high-speed settings. The gray torpedo finishes are
+representative, not exact individual wartime paint schemes. Movement,
+range, reloads, and scenery remain arcade abstractions rather than a simulator.
 Future craft have flattened hulls, swept wings, external modules and emissive
 reactor/energy details; they are deliberately fictional, not historical designs.
 Settings control synthesized music, sound effects, and optional Android haptic

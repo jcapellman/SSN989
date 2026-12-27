@@ -178,16 +178,17 @@ static func _deck_gun(boat: Node3D, at: Vector3, color: Color, size: float = 1.0
 	barrel.rotation.x = PI / 2
 	box(boat, Vector3(0.4, 0.18, 0.03) * size, at + Vector3(0, 0.17, -0.07), color)
 
-static func _propulsor(boat: Node3D, at: Vector3, pumpjet: bool, color: Color) -> void:
+static func _propulsor(boat: Node3D, at: Vector3, pumpjet: bool, color: Color, blade_count: int = 5) -> void:
 	var shaft := _cylinder(boat, 0.035, 0.55, at, color)
 	shaft.rotation.x = PI / 2
 	var rotor := Node3D.new()
 	rotor.name = "Propeller%d" % boat.get_child_count()
 	rotor.position = at + Vector3(0, 0, 0.12)
 	boat.add_child(rotor)
-	for blade in range(7 if pumpjet else 5):
+	var blades := 7 if pumpjet else blade_count
+	for blade in range(blades):
 		var fin := part(rotor, SHAPES.fin(0.3, 0.15, 0.06), Vector3.ZERO, Color("#9c9970"))
-		fin.rotation = Vector3(0.25, 0, TAU * blade / (7.0 if pumpjet else 5.0))
+		fin.rotation = Vector3(0.25, 0, TAU * blade / blades)
 	_batch_fittings(rotor)
 	if pumpjet:
 		var shroud := TorusMesh.new()
@@ -287,17 +288,13 @@ static func _batch_fittings(boat: Node3D) -> void:
 
 static func torpedo(hostile: bool = false) -> MOTION:
 	var node := MOTION.new()
-	node.scale = Vector3.ONE * 0.4
+	node.scale = Vector3.ONE * (0.55 if hostile else 0.34)
 	var mesh := CapsuleMesh.new()
 	mesh.radius = 0.20
 	mesh.height = 1.8
 	mesh.radial_segments = 16
 	mesh.rings = 8
-	var body := part(node, mesh, Vector3.ZERO, Color("#ffb05a") if hostile else Color("#cfdfc8"), Vector3(PI / 2.0, 0, 0))
-	if hostile:
-		var glow := body.material_override as StandardMaterial3D
-		glow.emission_enabled = true
-		glow.emission = Color("#ff772d")
+	part(node, mesh, Vector3.ZERO, Color("#68777b") if hostile else Color("#98a6a0"), Vector3(PI / 2.0, 0, 0))
 	for z in [-0.48, 0.45]:
 		var band := TorusMesh.new()
 		band.inner_radius = 0.19
@@ -308,7 +305,12 @@ static func torpedo(hostile: bool = false) -> MOTION:
 	for side in [-1, 1]:
 		box(node, Vector3(0.18, 0.035, 0.35), Vector3(side * 0.22, 0, 0.65), Color("#718382"))
 		box(node, Vector3(0.035, 0.18, 0.35), Vector3(0, side * 0.22, 0.65), Color("#718382"))
-	_propulsor(node, Vector3(0, 0, 0.85), false, Color("#788a84"))
+	_propulsor(node, Vector3(0, 0, 0.85), false, Color("#788a84"), 6 if hostile else 5)
+	var first_rotor := node.find_children("Propeller*", "Node3D", false, false)[0] as Node3D
+	var second_rotor := first_rotor.duplicate() as Node3D
+	second_rotor.name = "PropellerContra"
+	second_rotor.position.z += 0.18
+	node.add_child(second_rotor)
 	for child in node.get_children():
 		if child.name.begins_with("Propeller"):
 			child.scale = Vector3.ONE * 0.45

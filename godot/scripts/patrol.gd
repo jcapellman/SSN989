@@ -27,6 +27,12 @@ const SURFACE_WAKE_END := 14.3
 const TORPEDO_CAPACITY := 24
 const TORPEDO_RELOAD := 3.0
 const CHARGE_STERN_X := 5.9
+const UNITS_PER_KNOT := 0.5
+const PLAYER_SUB_SPEED := 8.75 * UNITS_PER_KNOT
+const ENEMY_SUB_SPEED := 8.0 * UNITS_PER_KNOT
+const PLAYER_TORPEDO_SPEED := 46.0 * UNITS_PER_KNOT
+const ENEMY_TORPEDO_SPEED := 44.0 * UNITS_PER_KNOT
+const ENEMY_MIN_FIRING_DISTANCE := 16.0
 
 var player: SUBMARINE
 var camera: Camera3D
@@ -338,7 +344,7 @@ func _process(delta: float) -> void:
 	if touch.steering.length() > direction.length():
 		direction = touch.steering
 	direction = direction.limit_length(1.0)
-	var speed := 7.0 * (0.5 if silent_timer > 0 else 1.0)
+	var speed := PLAYER_SUB_SPEED * (0.5 if silent_timer > 0 else 1.0)
 	player.set_propulsion(0.35 if silent_timer > 0 else 1.0)
 	player.position.x = clampf(player.position.x + direction.x * speed * delta, -16.0, 8.0)
 	player.position.y = clampf(player.position.y - direction.y * speed * delta, -7.0, 6.0)
@@ -482,9 +488,9 @@ func _update_enemies(delta: float) -> void:
 		var node: Node3D = enemy["node"]
 		var marker: Label3D = enemy["marker"]
 		marker.visible = sonar_timer > 0
-		node.position.x -= 3.5 * delta
+		node.position.x -= ENEMY_SUB_SPEED * delta
 		enemy["fire_timer"] -= delta
-		if enemy["fire_timer"] <= 0.0 and node.position.x < 19.0 and node.position.x > player.position.x + 6.0 and enemy_torpedoes.size() < ENEMY_TORPEDO_LIMIT:
+		if enemy["fire_timer"] <= 0.0 and node.position.x < 19.0 and node.position.x > player.position.x + ENEMY_MIN_FIRING_DISTANCE and enemy_torpedoes.size() < ENEMY_TORPEDO_LIMIT:
 			_fire_enemy_torpedo(node)
 			enemy["fire_timer"] = rng.randf_range(2.5, 3.5)
 		var contact := (node.position - player.position).abs()
@@ -501,7 +507,7 @@ func _update_torpedoes(delta: float) -> void:
 		var node: Node3D = shot["node"]
 		var direction := Vector3.RIGHT
 		var previous := node.position
-		node.position += direction * 22.0 * delta
+		node.position += direction * PLAYER_TORPEDO_SPEED * delta
 		node.look_at(node.position + direction, Vector3.BACK)
 		shot["life"] -= delta
 		var hit := -1
@@ -523,7 +529,7 @@ func _update_enemy_torpedoes(delta: float) -> void:
 		var shot: Dictionary = enemy_torpedoes[index]
 		var node: Node3D = shot["node"]
 		var previous := node.position
-		node.position += shot["direction"] * 9.0 * delta
+		node.position += shot["direction"] * ENEMY_TORPEDO_SPEED * delta
 		shot["life"] -= delta
 		var segment := node.position - previous
 		var fraction := clampf((player.position - previous).dot(segment) / segment.length_squared(), 0.0, 1.0) if segment.length_squared() > 0 else 0.0

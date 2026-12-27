@@ -257,6 +257,7 @@ func _run() -> void:
 	patrol.touch.steering = Vector2(1, -1)
 	patrol._process(0.1)
 	check(patrol.player.position.x > start_position.x and patrol.player.position.y > start_position.y and patrol.player.position.z == 0, "steering moves right and up in the side view")
+	check(is_equal_approx(patrol.player.position.x - start_position.x, patrol.PLAYER_SUB_SPEED * 0.1 / sqrt(2.0)), "player submerged speed follows the common arcade scale")
 	patrol.touch.steering = Vector2.ZERO
 	check(patrol.seabed[0].position.x != rock_x, "seabed scrolls during patrol")
 	check(patrol.surface_ship.position.x < ship_x and patrol.water_material.get_shader_parameter("wave_time") > 0.0, "surface ship and waves move during patrol")
@@ -361,6 +362,9 @@ func _run() -> void:
 	enemy = patrol.enemies[0]["node"]
 	enemy.position = patrol.player.position + Vector3(12, 3, 0)
 	patrol.enemies[0]["fire_timer"] = 0.0
+	patrol._update_enemies(0.0)
+	check(patrol.enemy_torpedoes.is_empty(), "enemy does not fire an unavoidable point-blank torpedo")
+	enemy.position = patrol.player.position + Vector3(18, 3, 0)
 	patrol._update_enemies(0.0)
 	check(patrol.enemy_torpedoes.size() == 1, "an in-range U-boat fires a torpedo")
 	check(patrol.enemies[0]["fire_timer"] <= 3.5, "U-boat reload is faster")
@@ -540,16 +544,29 @@ func _run() -> void:
 	await create_timer(0.1).timeout
 	var player_shot = patrol.torpedoes[0]["node"]
 	var hostile_shot = patrol.enemy_torpedoes[0]["node"]
+	var friendly_x: float = player_shot.position.x
+	var hostile_x: float = hostile_shot.position.x
+	var enemy_x: float = patrol.enemies[0]["node"].position.x
+	patrol._update_torpedoes(0.1)
+	patrol._update_enemy_torpedoes(0.1)
+	patrol._update_enemies(0.1)
+	check(is_equal_approx(player_shot.position.x - friendly_x, patrol.PLAYER_TORPEDO_SPEED * 0.1), "Mark 14 runs at its scaled high speed")
+	check(is_equal_approx(hostile_x - hostile_shot.position.x, patrol.ENEMY_TORPEDO_SPEED * 0.1), "G7a runs at its scaled high speed")
+	check(is_equal_approx(enemy_x - patrol.enemies[0]["node"].position.x, patrol.ENEMY_SUB_SPEED * 0.1), "Type VIIB moves at its scaled submerged speed")
+	check(is_equal_approx(patrol.PLAYER_TORPEDO_SPEED / patrol.PLAYER_SUB_SPEED, 46.0 / 8.75) and is_equal_approx(patrol.ENEMY_TORPEDO_SPEED / patrol.ENEMY_SUB_SPEED, 44.0 / 8.0), "historical torpedo-to-submarine speed ratios are preserved")
 	check(combat_events.count("fire") == 2, "player and enemy torpedo launches both play audio")
 	for shot in [player_shot, hostile_shot]:
 		var body := shot.get_child(0) as MeshInstance3D
-		check((body.mesh as CapsuleMesh).height * shot.scale.x < 9.2 * 0.1, "torpedo model is proportionate to the submarine")
-		check(shot.propellers.size() == 1 and shot.wakes.size() == 1 and shot.wakes[0].emitting and not shot.wakes[0].local_coords, "torpedo has an animated propeller and world-space bubble trail")
+		var expected_ratio := 7.19 / 66.5 if shot == hostile_shot else 6.25 / 93.6
+		check(absf((body.mesh as CapsuleMesh).height * shot.scale.x / 9.2 - expected_ratio) < 0.002, "torpedo model matches its historical length relative to the submarine")
+		check(not (body.material_override as StandardMaterial3D).emission_enabled, "WWII torpedo has no artificial glowing paint")
+		check(shot.propellers.size() == 2 and shot.wakes.size() == 1 and shot.wakes[0].emitting and not shot.wakes[0].local_coords, "torpedo has two propellers and a world-space bubble trail")
 		check(shot.get_node("TorpedoSound").stream == main.audio.sounds["torpedo_run"] and shot.get_node("TorpedoSound").playing, "torpedo plays a loop while moving")
 		check(is_zero_approx(db_to_linear(shot.get_node("TorpedoSound").volume_db)), "torpedo sound respects muted effects")
 		var before: float = shot.propellers[0].rotation.z
+		var before_second: float = shot.propellers[1].rotation.z
 		shot._process(0.1)
-		check(shot.propellers[0].rotation.z != before, "torpedo propeller rotates")
+		check(angle_difference(before, shot.propellers[0].rotation.z) > 0 and angle_difference(before_second, shot.propellers[1].rotation.z) < 0, "torpedo propellers counter-rotate")
 	patrol.toggle_pause()
 	check(player_shot.propulsion_paused and hostile_shot.propulsion_paused and player_shot.wakes[0].speed_scale == 0 and player_shot.get_node("TorpedoSound").stream_paused, "pausing freezes torpedo sound, bubbles and propellers")
 	patrol.toggle_pause()
