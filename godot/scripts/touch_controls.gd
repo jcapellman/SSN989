@@ -6,6 +6,10 @@ var stick_id := -1
 var fire_id := -1
 var stick_origin := Vector2.ZERO
 var stick_position := Vector2.ZERO
+var hud_controls: Array[Control] = []
+
+func reserve_control(control: Control) -> void:
+	hud_controls.append(control)
 
 func reset_controls() -> void:
 	stick_id = -1
@@ -23,6 +27,9 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed:
+			for control in hud_controls:
+				if is_instance_valid(control) and control.is_visible_in_tree() and control.get_global_rect().has_point(touch.position):
+					return
 			if touch.position.x < size.x * 0.4 and touch.position.y > size.y * 0.48 and stick_id < 0:
 				stick_id = touch.index
 				stick_origin = touch.position

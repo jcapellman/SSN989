@@ -3,6 +3,7 @@ extends Node
 const PATROL = preload("res://scripts/patrol.gd")
 const AUDIO = preload("res://scripts/audio.gd")
 const MODELS = preload("res://scripts/models.gd")
+const SURFACE_SHIPS = preload("res://scripts/surface_ships.gd")
 const SAVE_PATH := "user://ssn989-native.cfg"
 
 var screen: Node
@@ -196,6 +197,10 @@ func show_archive(campaign_index: int = 0) -> void:
 	scroll.add_child(list)
 	var campaign: Dictionary = fleet["campaigns"][campaign_index]
 	list.add_child(_label("%s  /  %s  —  %s" % [campaign["name"], campaign["years"], campaign["commander"]], 26))
+	var surface_button := _button("VIEW SURFACE SHIP", show_surface_vessel.bind(campaign_index))
+	surface_button.custom_minimum_size = Vector2(220, 48)
+	surface_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	list.add_child(surface_button)
 	for stage in campaign["fleet"]:
 		var availability := "PLAYABLE" if campaign["id"] == "ww2" and stage["year"] == 1939 else "ARCHIVE ONLY"
 		list.add_child(_label("%s  •  %s" % [stage["year"], availability], 20))
@@ -210,9 +215,19 @@ func show_archive(campaign_index: int = 0) -> void:
 			list.add_child(view_model)
 
 func show_vessel(campaign_index: int, vessel: Dictionary, enemy: bool) -> void:
+	var model: Node3D = MODELS.submarine(fleet["profiles"][vessel["name"]], enemy, vessel["name"])
+	model.rotation.y = -PI / 2.0
+	_show_vessel_preview(campaign_index, vessel["name"], vessel["detail"], model)
+
+func show_surface_vessel(campaign_index: int) -> void:
+	var era: String = fleet["campaigns"][campaign_index]["id"]
+	var spec: Dictionary = SURFACE_SHIPS.ERAS[era]
+	_show_vessel_preview(campaign_index, spec["name"], spec["detail"], SURFACE_SHIPS.create(era))
+
+func _show_vessel_preview(campaign_index: int, title: String, detail: String, model: Node3D) -> void:
 	var layout := _panel()
-	layout.add_child(_header(vessel["name"], "BACK TO ARCHIVE", show_archive.bind(campaign_index)))
-	layout.add_child(_label(vessel["detail"], 20))
+	layout.add_child(_header(title, "BACK TO ARCHIVE", show_archive.bind(campaign_index)))
+	layout.add_child(_label(detail, 20))
 	var container := SubViewportContainer.new()
 	container.stretch = true
 	container.custom_minimum_size = Vector2(0, 330)
@@ -238,8 +253,6 @@ func show_vessel(campaign_index: int, vessel: Dictionary, enemy: bool) -> void:
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-35, -25, 0)
 	world.add_child(light)
-	var model: Node3D = MODELS.submarine(fleet["profiles"][vessel["name"]], enemy, vessel["name"])
-	model.rotation.y = -PI / 2.0
 	world.add_child(model)
 	var camera := Camera3D.new()
 	camera.position = Vector3(0, 4.5, 18)
@@ -249,7 +262,7 @@ func show_vessel(campaign_index: int, vessel: Dictionary, enemy: bool) -> void:
 	camera.look_at(Vector3.ZERO, Vector3.UP)
 	camera.current = true
 	var turn := model.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
-	turn.tween_property(model, "rotation:y", -PI / 2.0 + TAU, 24.0)
+	turn.tween_property(model, "rotation:y", model.rotation.y + TAU, 24.0)
 	layout.add_child(_label("Class-proportioned reconstruction; equipment and refits are representative, not blueprint-exact.", 18))
 
 func show_settings() -> void:
@@ -318,6 +331,7 @@ func start_patrol() -> void:
 	patrol.enemy_profile = fleet["profiles"][first_stage["enemy"]["name"]]
 	patrol.player_class = first_stage["player"]["name"]
 	patrol.enemy_class = first_stage["enemy"]["name"]
+	patrol.era = fleet["campaigns"][0]["id"]
 	patrol.finished.connect(_patrol_finished)
 	patrol.feedback.connect(_feedback)
 	_replace_screen(patrol)

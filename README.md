@@ -27,9 +27,12 @@ match a U-boat's depth before firing.
 The patrol carries 24 torpedoes, with a three-second interval between launches;
 the HUD shows remaining ammunition and reload status.
 Stop enemy boats before three pass the convoy and survive 55 seconds.
-U-boats launch orange torpedoes toward your position; steer away from their path.
+U-boats launch straight-running orange torpedoes to the left at their own depth;
+change depth to avoid their path.
 They reload in 2.5–3.5 seconds. Ramming a submarine costs 80 hull points, even
 while temporarily protected from weapon damage.
+Weapon hits and submarine collisions produce a small, brief explosion on the
+player's hull that follows the boat and freezes while paused.
 Destroyed boats produce an animated explosion sprite and break into their actual
 hull and fitting meshes. Water drag slows the wreckage; heavy hull sections sink,
 lighter fittings drift upward, and all fragments expire. These are bounded visual
@@ -55,6 +58,13 @@ Native best scores, escort victories, and settings are stored separately from
 browser progress; there is no automatic save migration. The fleet archive is
 organized by era and lists player and enemy vessels with historical sources and
 3D model previews.
+The surface ship is represented by an M1935 minesweeper in the playable WWII
+patrol. It travels across gently moving waves with a trailing surface wake.
+The archive also previews a 1970s Krivak I frigate, an Udaloy I
+destroyer, and a fictional future escort. These are representative class
+silhouettes, not exact individual refits; the Krivak did not exist in 1947.
+Only the WWII mission is playable, and surface depth-charge timing and targeting
+remain arcade abstractions rather than ship-mounted weapon simulations.
 Future craft have flattened hulls, swept wings, external modules and emissive
 reactor/energy details; they are deliberately fictional, not historical designs.
 Settings control synthesized music, sound effects, and optional Android haptic
