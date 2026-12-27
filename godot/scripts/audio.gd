@@ -12,7 +12,7 @@ func _ready() -> void:
 	add_child(music)
 	set_music_level(0.45)
 	music.play()
-	for kind in ["fire", "sonar", "hit", "sink", "bomb", "alarm", "bomber", "bomb_drop"]:
+	for kind in ["fire", "sonar", "hit", "sink", "bomb", "alarm", "bomber", "bomb_drop", "charge_drop", "charge_blast", "torpedo_run"]:
 		sounds[kind] = _make_sound(kind)
 	for i in range(4):
 		var player := AudioStreamPlayer.new()
@@ -42,7 +42,7 @@ func play_effect(kind: String) -> void:
 
 func _make_sound(kind: String) -> AudioStreamWAV:
 	var rate := 22050
-	var duration := 4.0 if kind == "music" else (2.0 if kind == "bomber" else (0.9 if kind == "bomb_drop" else (1.8 if kind == "sink" or kind == "bomb" else (0.65 if kind == "sonar" or kind == "alarm" else 0.3))))
+	var duration := 4.0 if kind == "music" else (2.0 if kind == "bomber" or kind == "torpedo_run" else (0.9 if kind == "bomb_drop" else (1.8 if kind == "sink" or kind == "bomb" or kind == "charge_blast" else (0.65 if kind == "sonar" or kind == "alarm" else 0.3))))
 	var count := int(rate * duration)
 	var data := PackedByteArray()
 	data.resize(count * 2)
@@ -59,7 +59,14 @@ func _make_sound(kind: String) -> AudioStreamWAV:
 		elif kind == "sonar":
 			sample = 0.4 * sin(TAU * 720.0 * t) * exp(-t * 6.0)
 		elif kind == "fire":
-			sample = 0.35 * sin(TAU * (200.0 * t - 170.0 * t * t)) * exp(-t * 12.0)
+			filtered_noise = lerpf(filtered_noise, noise_rng.randf_range(-1.0, 1.0), 0.2)
+			sample = (0.4 * sin(TAU * (200.0 * t - 170.0 * t * t)) + 0.4 * filtered_noise) * exp(-t * 9.0)
+		elif kind == "torpedo_run":
+			filtered_noise = lerpf(filtered_noise, noise_rng.randf_range(-1.0, 1.0), 0.08)
+			sample = 0.16 * sin(TAU * 120.0 * t) + 0.10 * sin(TAU * 240.0 * t) + 0.3 * filtered_noise
+		elif kind == "charge_drop":
+			filtered_noise = lerpf(filtered_noise, noise_rng.randf_range(-1.0, 1.0), 0.25)
+			sample = (0.35 * filtered_noise + 0.25 * sin(TAU * (190.0 * t - 200.0 * t * t))) * exp(-t * 9.0)
 		elif kind == "bomber":
 			filtered_noise = lerpf(filtered_noise, noise_rng.randf_range(-1.0, 1.0), 0.1)
 			var engine := sin(TAU * 80.0 * t) + 0.4 * sin(TAU * 160.0 * t)
@@ -68,7 +75,7 @@ func _make_sound(kind: String) -> AudioStreamWAV:
 			filtered_noise = lerpf(filtered_noise, noise_rng.randf_range(-1.0, 1.0), 0.25)
 			var whistle := sin(TAU * (1100.0 * t - 350.0 * t * t))
 			sample = (whistle * 0.17 + filtered_noise * 0.12) * sin(PI * t / duration)
-		elif kind == "sink" or kind == "bomb":
+		elif kind == "sink" or kind == "bomb" or kind == "charge_blast":
 			var noise := noise_rng.randf_range(-1.0, 1.0)
 			filtered_noise = lerpf(filtered_noise, noise, 0.16)
 			rumble = lerpf(rumble, noise, 0.015)
@@ -86,7 +93,7 @@ func _make_sound(kind: String) -> AudioStreamWAV:
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
 	stream.mix_rate = rate
 	stream.data = data
-	if kind == "music" or kind == "bomber":
+	if kind == "music" or kind == "bomber" or kind == "torpedo_run":
 		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		stream.loop_end = count
 	return stream

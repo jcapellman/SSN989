@@ -6,6 +6,7 @@ const MODELS = preload("res://scripts/models.gd")
 
 static func tile(variant: int = 0) -> Node3D:
 	var root := Node3D.new()
+	root.set_meta("variant", variant)
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in range(104):
