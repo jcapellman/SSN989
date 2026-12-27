@@ -24,8 +24,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      GODOT_VERSION: "4.4.1"
-      ANDROID_BUILD_TOOLS: "34.0.0"
+      GODOT_VERSION: "4.8"
+      ANDROID_BUILD_TOOLS: "36.1.0"
     steps:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -44,7 +44,7 @@ jobs:
           "$sdkmanager" --sdk_root="$ANDROID_HOME" \
             "platform-tools" \
             "build-tools;$ANDROID_BUILD_TOOLS" \
-            "platforms;android-34"
+            "platforms;android-36"
 
       - name: Install Godot and Android export templates
         run: |
@@ -72,7 +72,7 @@ jobs:
             -storepass android -keypass android \
             -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" \
             -keyalg RSA -keysize 2048 -validity 10000
-          cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
+          cat > "$HOME/.config/godot/editor_settings-4.8.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
 
           [resource]

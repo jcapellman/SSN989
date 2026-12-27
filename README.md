@@ -2,7 +2,7 @@
 
 A side-scrolling 3D submarine arcade game following four generations of the
 Morgan family from World War II into the near future. It is built with
-Godot 4.4.1 in [`godot/`](godot/) and targets desktop and Android. The earlier
+Godot 4.8 in [`godot/`](godot/) and targets desktop and Android. The earlier
 browser version has been removed; the Godot game is the only version.
 
 Open `godot/project.godot` in Godot and run the project, or run
@@ -131,8 +131,8 @@ feedback.
 
 ## Android
 
-Install Godot 4.4.1 export templates, OpenJDK 17, and the Android SDK as
-described in the [Godot Android export guide](https://docs.godotengine.org/en/4.4/tutorials/export/exporting_for_android.html).
+Install Godot 4.8 export templates, OpenJDK 17, and the Android SDK as
+described in the [Godot Android export guide](https://docs.godotengine.org/en/4.8/tutorials/export/exporting_for_android.html).
 Configure the editor's Java and Android SDK paths, then export the included
 `Android` preset as a debug APK. Google Play distribution requires additional
 release signing, current target API compliance, and an Android App Bundle.
@@ -143,7 +143,7 @@ Android export and physical-device performance have not yet been verified.
 The [Android test APK workflow](.github/workflows/android-apk.yml) builds the game
 on pushes and pull requests that change it. Once the workflow is on the default
 branch, you can also open **Actions > Android test APK > Run workflow** and choose
-a branch. It installs Godot 4.4.1, Android SDK tools, and Java 17, runs the smoke
+a branch. It installs Godot 4.8, Android SDK tools, and Java 17, runs the smoke
 tests, and verifies the APK's debug signature. No repository secrets are required.
 
 Open a successful run, download **ssn989-android-debug-\<run number\>** under
