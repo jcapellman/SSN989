@@ -17,8 +17,12 @@ hold FIRE on the right. The gameplay HUD has no buttons: pressing the Android
 back button (or P/Esc) opens a pause menu with RESUME and ABORT. WWII torpedoes
 travel straight ahead: match a target's depth before firing.
 
-The patrol carries 24 torpedoes, and the HUD shows ammunition and reload
-status. Sinking your fifth and twelfth hostile each repairs 30 hull points.
+The patrol carries 24 torpedoes by default (each submarine differs), and the HUD shows ammunition and reload
+status. Every submarine class has its own speed, reload time, armor, magazine
+size, torpedo speed and agility (acceleration), listed in the archive and
+defined under `handling` in `godot/data/fleet.json`. Enemy damage and fire rate
+are scaled down for a gentler default difficulty (`DAMAGE_SCALE`,
+`ENEMY_FIRE_SCALE`, `SPAWN_SCALE` in `godot/scripts/main.gd`). Sinking your fifth and twelfth hostile each repairs 30 hull points.
 
 ## Campaign
 

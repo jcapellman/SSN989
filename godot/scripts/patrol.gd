@@ -71,7 +71,15 @@ var kills := 0
 var enemy_timer := 3.0
 var charge_timer := 7.0
 var fire_timer := 0.0
+var torpedo_capacity := TORPEDO_CAPACITY
 var torpedo_ammo := TORPEDO_CAPACITY
+var durability := 1.0
+var damage_scale := 1.0
+var enemy_fire_scale := 1.0
+var spawn_scale := 1.0
+var torpedo_speed := 1.0
+var agility := 0.0
+var velocity := Vector2.ZERO
 var suspended_particles: CPUParticles3D
 var surface_ship: Node3D
 var water_material: ShaderMaterial
@@ -369,10 +377,14 @@ func _process(delta: float) -> void:
 	if touch.steering.length() > direction.length():
 		direction = touch.steering
 	direction = direction.limit_length(1.0)
-	var speed := PLAYER_SUB_SPEED * speed_scale
+	var target := direction * PLAYER_SUB_SPEED * speed_scale
+	if agility <= 0.0:
+		velocity = target
+	else:
+		velocity = velocity.lerp(target, 1.0 - exp(-agility * delta))
 	player.set_propulsion(1.0)
-	player.position.x = clampf(player.position.x + direction.x * speed * delta, -16.0, 8.0)
-	player.position.y = clampf(player.position.y - direction.y * speed * delta, -7.0, 6.0)
+	player.position.x = clampf(player.position.x + velocity.x * delta, -16.0, 8.0)
+	player.position.y = clampf(player.position.y - velocity.y * delta, -7.0, 6.0)
 	for rock in seabed:
 		rock.position.x -= 2.0 * delta
 		if rock.position.x < -SCENERY_SPAN / 2.0:
@@ -385,7 +397,7 @@ func _process(delta: float) -> void:
 				_spawn_enemy(true)
 			else:
 				_spawn_enemy()
-		enemy_timer = ENEMY_INTERVALS[mission]
+		enemy_timer = ENEMY_INTERVALS[mission] * spawn_scale
 	_update_mission_objects(delta)
 	if charge_timer <= 0.0:
 		if charges.size() < CHARGE_LIMIT and absf(surface_ship.position.x + CHARGE_STERN_X) < half_width:
@@ -497,7 +509,7 @@ func fire() -> void:
 	projectile.rotation.y = -PI / 2.0
 	add_child(projectile)
 	_start_torpedo_sound(projectile)
-	torpedoes.append({"node": projectile, "life": 4.0, "damage": 1 + torpedo_bonus, "speed": 1.0})
+	torpedoes.append({"node": projectile, "life": 4.0, "damage": 1 + torpedo_bonus, "speed": torpedo_speed})
 	torpedo_ammo -= 1
 	fire_timer = reload_time
 	feedback.emit("fire")
@@ -513,7 +525,7 @@ func _update_enemies(delta: float) -> void:
 		enemy["fire_timer"] -= delta
 		if enemy["fire_timer"] <= 0.0 and node.position.x < 19.0 and node.position.x > player.position.x + ENEMY_MIN_FIRING_DISTANCE and enemy_torpedoes.size() < ENEMY_TORPEDO_LIMIT:
 			_fire_enemy_torpedo(node)
-			enemy["fire_timer"] = rng.randf_range(2.5, 3.5)
+			enemy["fire_timer"] = rng.randf_range(2.5, 3.5) * enemy_fire_scale
 		var contact := (node.position - player.position).abs()
 		if contact.x < 8.5 and contact.y < 0.75 and contact.z < 1.0:
 			_destroy_enemy(index, false)
@@ -673,7 +685,7 @@ func _remove_enemy(index: int) -> void:
 func _damage_player(amount: int, collision: bool = false) -> void:
 	if invulnerable > 0 and not collision:
 		return
-	amount = maxi(1, amount - armor * ARMOR_STEP)
+	amount = maxi(1, roundi(amount * damage_scale / durability) - armor * ARMOR_STEP)
 	damage_taken += amount
 	hull = maxi(0, hull - amount)
 	invulnerable = 1.2
@@ -867,7 +879,7 @@ func _refresh_hud() -> void:
 	_set_objective_hud()
 	hud_values["hull"].text = "%d%%" % hull
 	hud_values["convoy"].text = "%d / 3" % convoy
-	hud_values["torpedoes"].text = "%d / %d  %s" % [torpedo_ammo, TORPEDO_CAPACITY, tube_status]
+	hud_values["torpedoes"].text = "%d / %d  %s" % [torpedo_ammo, torpedo_capacity, tube_status]
 	hud_values["kills"].text = "%02d" % kills
 	hud_values["score"].text = "%06d" % score
 	hull_bar.value = hull
