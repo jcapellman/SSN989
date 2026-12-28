@@ -121,8 +121,17 @@ func _run() -> void:
 		var ship: Node3D = surface_ships.create(era)
 		var hull := ship.get_node("HullSectionSurface") as MeshInstance3D
 		var hull_data: Array = hull.mesh.surface_get_arrays(0)
-		var middle: int = hull_data[Mesh.ARRAY_VERTEX].size() / 3
-		check(hull_data[Mesh.ARRAY_NORMAL][middle].z * hull_data[Mesh.ARRAY_VERTEX][middle].z > 0.0, "surface ship hull faces outward for " + era)
+		var outward_side_faces := 0
+		var inward_side_faces := 0
+		for index in hull_data[Mesh.ARRAY_VERTEX].size():
+			var vertex: Vector3 = hull_data[Mesh.ARRAY_VERTEX][index]
+			var normal: Vector3 = hull_data[Mesh.ARRAY_NORMAL][index]
+			if absf(vertex.z) > 0.5 and absf(normal.z) > 0.1:
+				if vertex.z * normal.z > 0.0:
+					outward_side_faces += 1
+				else:
+					inward_side_faces += 1
+		check(outward_side_faces > 0 and inward_side_faces == 0, "surface ship hull faces outward for " + era)
 		check(ship.get_child_count() >= 3 and ship.get_child_count() <= 14, "surface ship has detailed, batched geometry for " + era)
 		check(ship.get_meta("vessel_name") == surface_ships.ERAS[era]["name"], "surface ship retains its era-specific identity")
 		var hull_size := hull.mesh.get_aabb().size
